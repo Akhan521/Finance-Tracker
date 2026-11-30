@@ -30,9 +30,13 @@ safe.
   - no function or view in `public` or `graphql_public` refers to `net` or
     `cron`, so nothing exposed can pass a call through.
 - The live project doesn't read `supabase/config.toml`, so production gets the
-  same proof by hand (`docs/operations.md`): the Data API's exposed schemas
-  are exactly `public` and `graphql_public`, and outside requests to `net`
-  and `cron` are refused.
+  same proof by hand (`docs/operations.md`), checked before the migrations are
+  pushed:
+  - the Data API's exposed schemas are exactly `public` and `graphql_public`;
+  - its extra search path is `public, extensions`, never `net` or `cron`
+    (GraphQL shows every schema on that path that a role can use, so `net`
+    there would offer `http_post` to anyone, even with REST still refusing);
+  - outside requests to `net` and `cron` are refused, over REST and GraphQL.
 - The job reads the function address and the cron secret from Vault when it
   runs, so the job's stored text holds neither.
 - If a future change exposes another schema or adds a function that calls

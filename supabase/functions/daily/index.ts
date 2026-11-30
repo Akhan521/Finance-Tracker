@@ -8,7 +8,7 @@
 // summary hold counts only, never names, emails or ids.
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0'
 import { sendEmail } from '../_shared/email.ts'
-import { checkCronSecret } from './gate.ts'
+import { appUrlOk, checkCronSecret } from './gate.ts'
 import { resolveKeys } from './keys.ts'
 import { type ClaimedRow, runReminders } from './run.ts'
 
@@ -33,6 +33,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const appUrl = Deno.env.get('APP_URL') ?? ''
   if (!cfg || !appUrl) {
     console.error('daily: missing environment')
+    return json(500, { error: 'server_error' })
+  }
+  // The link in every email comes from APP_URL: https, or http for localhost only.
+  if (!appUrlOk(appUrl)) {
+    console.error('daily: APP_URL is not an acceptable address')
     return json(500, { error: 'server_error' })
   }
   // The client and the run both sit inside the try, so any throw (even from

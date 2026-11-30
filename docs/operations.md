@@ -27,6 +27,7 @@ Names and where they live. Never the values.
 | `MAIL_FROM_NAME` | Supabase Edge Function secrets | `_shared/email.ts` (`Bills`) |
 | Auth SMTP password | Supabase dashboard (Auth → SMTP) | Sign-in code emails (same app password) |
 | `health_token` | Supabase Vault (project A); Apple Passwords | `public.health_check`, the daily health workflow |
+| `APP_URL` | Supabase Edge Function secrets | `functions/invite` and `functions/daily` (the app's own https address, used for the link in emails; it stays out of the repo, D32; the functions refuse anything but https, or http for localhost) |
 | `CRON_SECRET` | Supabase Edge Function secrets; Apple Passwords | `functions/daily` (header `x-cron-secret`; at least 32 characters) |
 | `cron_secret` | Supabase Vault (project A) | The `reminders-daily` cron job; equals `CRON_SECRET` |
 | `functions_url` | Supabase Vault (project A) | The `reminders-daily` cron job (`https://<project-ref>.supabase.co/functions/v1`). Not secret, but kept out of the repo and out of the job text |
@@ -75,6 +76,10 @@ of these by hand in the dashboard (verified 2026-11-05 unless noted).
   `cron`, `vault` or `extensions`. Supabase grants the API roles access to
   `net` and PUBLIC can run `net.http_post`, so exposing it would let anyone
   send HTTP requests from the database and read queued headers (D36).
+- [ ] Extra search path is `public, extensions`; never `net` or `cron`.
+  GraphQL reflects every schema on the search path where the role has usage,
+  and anon has usage on `net`, so `net` there would offer `http_post` to anon
+  even with the exposed schemas clean (D36).
 
 **Authentication → Auth Hooks** (verified 2026-11-06)
 - [x] Before User Created: enabled, Postgres, `public.hook_before_user_created`
@@ -158,16 +163,51 @@ in `public.job_runs` (job `reminders`): one row per run, with counts only
 (never names or emails). The job text holds no secret and no URL: it reads
 `functions_url` and `cron_secret` from Vault each time it runs.
 
+**Order of steps for the first live setup.**
+0. Tell the household first: the first run sends a backlog (see the heads-up
+   below).
+1. Check Project Settings → Data API: exposed schemas are exactly `public` and
+   `graphql_public`, and Extra search path is `public, extensions`. This comes
+   before the push, because the push is when Supabase's grants on `net` appear.
+2. `npx supabase db push --linked` (applies the `reminders` and `cron`
+   migrations). Never `--include-seed`. Then run the REST and GraphQL exposure
+   probes from "Outside checks" now, so the gate is confirmed before the
+   secret and the job exist.
+3. Create the secret (below).
+4. Add the Vault `functions_url` (below).
+5. `npx supabase functions deploy daily --no-verify-jwt`.
+6. Create the job (SQL below).
+7. Confirm the two secret copies match (digest check below).
+8. Run it by hand once and check the log (below). This is when emails first
+   go out, so the household must already know (step 0).
+9. Do the outside checks (below).
+
+**Heads-up before the first live run.** The first run sends a backlog (overdue
+bills up to 7 days back, upcoming ones up to each person's lead days ahead) to
+everyone with reminders on, and personal reminders default to on. Tell the
+household first.
+
 **Create the secret without it passing through anyone.** Same pattern as
 `health_token`:
-1. `openssl rand -hex 32` in your own terminal (copy it; do not paste it into
-   chat). Store it in Apple Passwords.
-2. Paste it into the Vault UI (Integrations → Vault → Add secret) as
-   `cron_secret`.
+1. In a plain Terminal window (never through Claude Code or a `!` command),
+   run `openssl rand -hex 32 | pbcopy`. The value goes to the clipboard and
+   never appears on screen.
+2. Paste it into Apple Passwords, then into the Vault UI (Integrations →
+   Vault → Add secret) as `cron_secret`.
 3. Paste the same value into the dashboard (Edge Functions → Secrets) as
    `CRON_SECRET`. The dashboard keeps it out of shell history.
-4. Rotation: change both to the same new value (Vault `cron_secret` and
-   `CRON_SECRET`).
+   Then clear the clipboard with `pbcopy < /dev/null`, in case a clipboard
+   manager or Universal Clipboard keeps the value.
+4. Rotation: change both to the same new value, run the digest check below,
+   and rotate away from 16:00 UTC so no run lands mid-change.
+
+**Confirm the two copies match without revealing them.** Supabase shows each
+function secret as a SHA-256 digest (dashboard Edge Functions → Secrets, or
+`npx supabase secrets list`). Compare it with the Vault copy:
+`select encode(extensions.digest(decrypted_secret, 'sha256'), 'hex') from vault.decrypted_secrets where name = 'cron_secret';`
+Equal digests mean equal values; this also catches a pasted trailing newline.
+If the dashboard's digest is in a different format, fall back to the hand run
+below: it must return 200, not 401.
 
 **The functions URL.** In the Vault UI add a secret named `functions_url` with
 the value `https://<project-ref>.supabase.co/functions/v1` (your project's
@@ -219,7 +259,10 @@ claims that day's reminders, so the 16:00 UTC run will skip them. In the SQL
 editor run the job's own statement: the
 `select net.http_post(...)` part of the command above. Wait a few seconds,
 then check `net._http_response` shows status `200` and `public.job_runs` has a
-new `reminders` row with `ok` true.
+new `reminders` row with `ok` true. Then open one `daily` invocation in the
+dashboard's logs, expand its metadata and request headers, and confirm
+`x-cron-secret` does not appear and only the function's fixed log strings do.
+If the secret ever appears, rotate it (step 4 of "Create the secret").
 
 **Outside checks after a deploy** (from your terminal; do not paste the URL or
 key anywhere shared). Set
@@ -230,6 +273,10 @@ key anywhere shared). Set
   `{"error":"unauthorized"}`. That body comes from the function itself, so it
   proves JWT verification is off and the secret check is on.
 - `curl -i -X POST -H 'x-cron-secret: wrong' "$FN"` answers 401.
+- `curl -i -X POST -H 'x-cron-secret: local-cron-secret-placeholder-0123456789abcdef' "$FN"`
+  answers 401. That value is the public local placeholder in
+  `supabase/functions/.env.example`; a 200 would mean production was set from
+  the local file.
 
 The database must also stay out of the Data API (D36). Each of these must be
 refused:
@@ -238,8 +285,10 @@ refused:
   `.../rest/v1/_http_response` also answers 406 `PGRST106`.
 - A GraphQL probe as anon: POST `https://<project-ref>.supabase.co/graphql/v1`
   with the same `apikey` header and body
-  `{"query":"{ jobCollection(first: 1) { edges { node { jobid } } } }"}`
-  answers "Unknown field" (or "pg_graphql extension is not enabled").
+  `{"query":"mutation { http_get(url: \"https://example.com\") }"}`
+  answers "Unknown field" (or "pg_graphql extension is not enabled"). If `net`
+  were exposed this would send one harmless GET, which is why `http_get` (not
+  `http_post`) is used.
 
 **Alert note.** A day with no ok `reminders` row in `job_runs` means look right
 away. `health_check` already reports it (`last_reminders_ok_at`), and Task 23

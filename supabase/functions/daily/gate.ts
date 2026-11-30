@@ -26,3 +26,11 @@ export async function checkCronSecret(
   for (let i = 0; i < x.length; i++) diff |= x[i]! ^ y[i]!
   return diff === 0 && given !== null ? 'ok' : 'unauthorized'
 }
+
+// The link in the email: https, or plain http only for the local stack. The
+// host is matched whole (so http://localhost.example.com is refused).
+const APP_URL_OK = /^(https:\/\/[^\s/]\S*|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/\S*)?)$/
+
+export function appUrlOk(url: string | undefined): boolean {
+  return !!url && APP_URL_OK.test(url)
+}
