@@ -279,6 +279,38 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"reminder_sends": {
+                  Row: {
+                    "created_at": string,"entry_id": string,"id": number,"kind": string,"local_date": string,"profile_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"entry_id": string,"id"?: never,"kind": string,"local_date": string,"profile_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"entry_id"?: string,"id"?: never,"kind"?: string,"local_date"?: string,"profile_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reminder_sends_entry_id_fkey"
+      columns: ["entry_id"]
+isOneToOne: false
+      referencedRelation: "entries"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reminder_sends_entry_id_fkey"
+      columns: ["entry_id"]
+isOneToOne: false
+      referencedRelation: "entry_view"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reminder_sends_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -326,6 +358,11 @@ isOneToOne: false
 "can_access_bill":
 { Args: { "p_bill": string }; Returns: boolean
                            },
+"claim_reminders":
+{ Args: { "p_now": string }; Returns: {
+              "amount_cents": number,"bill_name": string,"due_date": string,"email": string,"entry_id": string,"kind": string,"local_date": string,"profile_id": string
+            }[]
+                           },
 "create_household":
 { Args: { "p_name": string,"p_time_zone": string }; Returns: string
                            },
@@ -368,6 +405,12 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "expires_at": string,"household_name": string,"id": string,"invited_by_name": string
             }[]
+                           },
+"record_job_run":
+{ Args: { "p_detail": string,"p_job": string,"p_ok": boolean }; Returns: undefined
+                           },
+"release_reminders":
+{ Args: { "p_entry_ids": (string)[],"p_kinds": (string)[],"p_local_date": string,"p_profile": string }; Returns: undefined
                            },
 "scope_today":
 { Args: { "p_household": string,"p_owner": string }; Returns: string

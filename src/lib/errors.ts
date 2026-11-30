@@ -5,6 +5,7 @@ const MESSAGES: Record<string, string> = {
   bad_email: 'Please enter a valid email address.',
   email_failed: "We couldn't send that invite email. Please try again.",
   already_invited: 'That person already has an invite.',
+  bad_release: 'Something went wrong sending reminders.',
   bad_time_zone: "That time zone isn't recognised.",
   category_scope_mismatch: "That category doesn't belong with this bill.",
   email_not_confirmed: 'Please confirm your email address first.',
