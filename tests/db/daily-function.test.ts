@@ -52,6 +52,7 @@ describe('daily function run', () => {
     const bill = await newBill(user, { scope: 'personal', name: billName, schedule: 'once', anchor: '2020-01-01' });
     await sql`insert into public.entries (bill_id, due_date, expected_cents) values (${bill.id}, ${today}, 41200)`;
 
+    const [{ t0 }] = (await sql`select clock_timestamp() as t0`) as unknown as { t0: Date }[];
     const res = await call({ 'x-cron-secret': cronSecret() });
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
@@ -74,10 +75,15 @@ describe('daily function run', () => {
     expect(msg.Text).toContain('http://localhost:5173');
     expect(msg.Text).toContain('Turn reminders off in Settings.');
 
-    const [run] = await sql`
-      select ok, detail from public.job_runs where job = 'reminders' order by id desc limit 1`;
+    // Find our run by time and shape, not by "the latest row": a scheduled
+    // cron run could add a row of its own while the test runs.
+    const runs = await sql`
+      select ok, detail from public.job_runs
+       where job = 'reminders' and finished_at >= ${t0}
+       order by id`;
+    const run = runs.find((r) => /^people=\d+ emails=\d+ failed=0 reminders=\d+$/.test(r.detail as string));
+    expect(run, 'no ok counts-only reminders row after the request started').toBeDefined();
     expect(run!.ok).toBe(true);
-    expect(run!.detail).toMatch(/^people=\d+ emails=\d+ failed=0 reminders=\d+$/);
     expect(run!.detail).not.toContain(user.email);
     expect(run!.detail).not.toContain(billName);
 

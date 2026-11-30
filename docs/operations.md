@@ -27,6 +27,9 @@ Names and where they live. Never the values.
 | `MAIL_FROM_NAME` | Supabase Edge Function secrets | `_shared/email.ts` (`Bills`) |
 | Auth SMTP password | Supabase dashboard (Auth → SMTP) | Sign-in code emails (same app password) |
 | `health_token` | Supabase Vault (project A); Apple Passwords | `public.health_check`, the daily health workflow |
+| `CRON_SECRET` | Supabase Edge Function secrets; Apple Passwords | `functions/daily` (header `x-cron-secret`; at least 32 characters) |
+| `cron_secret` | Supabase Vault (project A) | The `reminders-daily` cron job; equals `CRON_SECRET` |
+| `functions_url` | Supabase Vault (project A) | The `reminders-daily` cron job (`https://<project-ref>.supabase.co/functions/v1`). Not secret, but kept out of the repo and out of the job text |
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `HEALTH_TOKEN` | GitHub repo secrets | `.github/workflows/daily-health.yml` (`HEALTH_TOKEN` equals the Vault `health_token`) |
 
 Set function secrets with `npx supabase secrets set --env-file <file outside
@@ -67,6 +70,12 @@ of these by hand in the dashboard (verified 2026-11-05 unless noted).
 - [x] Invite user, Change email address, Reset password, Reauthentication:
   subject "Your Bills code", body = `supabase/templates/code.html`
 
+**Project Settings → Data API**
+- [ ] Exposed schemas are exactly `public` and `graphql_public`; never `net`,
+  `cron`, `vault` or `extensions`. Supabase grants the API roles access to
+  `net` and PUBLIC can run `net.http_post`, so exposing it would let anyone
+  send HTTP requests from the database and read queued headers (D36).
+
 **Authentication → Auth Hooks** (verified 2026-11-06)
 - [x] Before User Created: enabled, Postgres, `public.hook_before_user_created`
   (from migration `sign_up_gate`; applied with `npx supabase db push --linked`)
@@ -76,6 +85,17 @@ of these by hand in the dashboard (verified 2026-11-05 unless noted).
 - [ ] Migration `health` applied: `public.job_runs` records each reminder and
   maintenance run, and the daily health workflow reads it through
   `health_check`.
+
+**Database → Extensions, Vault and the daily job** (see "Daily reminders")
+- [ ] Migration `cron` applied: `pg_cron` and `pg_net` are enabled (`pg_net` in
+  schema `extensions`).
+- [ ] Vault secrets `cron_secret` and `functions_url` exist.
+- [ ] Edge Function secret `CRON_SECRET` is set, and the same value is the
+  Vault `cron_secret`.
+- [ ] Function `daily` is deployed with JWT verification off
+  (`--no-verify-jwt`).
+- [ ] Cron job `reminders-daily` exists and is active
+  (`select jobname, schedule, active from cron.job;`).
 
 **The approved list.** Emails that may sign up without an invite live in
 `public.approved_emails`. Manage them in the SQL editor, always lowercase:
@@ -126,6 +146,105 @@ maintenance runs exist yet. Task 23 flips it to `'true'`.
 - Changing the Gmail password cancels its app passwords. Create a new one and
   update Supabase's SMTP setting and the function secrets right away, or
   sign-in codes, invites, and reminders stop.
+
+## Daily reminders
+
+**What runs.** The pg_cron job `reminders-daily` runs every day at 16:00 UTC,
+which is 8 a.m. Pacific standard time and 9 a.m. during daylight saving (D29).
+It uses `pg_net` to POST to the Edge Function `daily`, sending the header
+`x-cron-secret`. The function claims every reminder due today (each person's
+own time zone decides "today"), sends one email per person, and records the run
+in `public.job_runs` (job `reminders`): one row per run, with counts only
+(never names or emails). The job text holds no secret and no URL: it reads
+`functions_url` and `cron_secret` from Vault each time it runs.
+
+**Create the secret without it passing through anyone.** Same pattern as
+`health_token`:
+1. `openssl rand -hex 32` in your own terminal (copy it; do not paste it into
+   chat). Store it in Apple Passwords.
+2. Paste it into the Vault UI (Integrations → Vault → Add secret) as
+   `cron_secret`.
+3. Paste the same value into the dashboard (Edge Functions → Secrets) as
+   `CRON_SECRET`. The dashboard keeps it out of shell history.
+4. Rotation: change both to the same new value (Vault `cron_secret` and
+   `CRON_SECRET`).
+
+**The functions URL.** In the Vault UI add a secret named `functions_url` with
+the value `https://<project-ref>.supabase.co/functions/v1` (your project's
+ref; never written in the repo).
+
+**Deploy the function.** The live project does not read `config.toml`, so say
+it explicitly:
+`npx supabase functions deploy daily --no-verify-jwt`
+
+**Create the job.** Never run `supabase db push --include-seed`: it would
+write the local kong URL and placeholder secret into production Vault. Run
+this once in the SQL editor (it is the same statement as `supabase/seed.sql`
+and contains no secret). Running it again updates the job by name:
+
+```sql
+select cron.schedule(
+  'reminders-daily',
+  '0 16 * * *',
+  $job$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'functions_url') || '/daily',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 60000
+  ) as request_id;
+  $job$
+);
+```
+
+`timeout_milliseconds := 60000` matters: pg_net's default of 2 seconds would
+cut off a send in progress.
+
+**Check and manage it.**
+- See it: `select jobname, schedule, active from cron.job;`
+- Remove it: `select cron.unschedule('reminders-daily');`
+- Recent runs: `select * from cron.job_run_details order by start_time desc limit 5;`
+  (whether the job started), `select id, status_code, content, created from net._http_response order by id desc limit 5;`
+  (what the function answered), and
+  `select job, ok, detail, finished_at from public.job_runs where job = 'reminders' order by id desc limit 5;`
+  (what it did). pg_net deletes `net._http_response` rows after its TTL (6
+  hours by default); for older runs use `public.job_runs` and
+  `cron.job_run_details`.
+
+**Run it by hand once.** This sends real reminder emails right away and
+claims that day's reminders, so the 16:00 UTC run will skip them. In the SQL
+editor run the job's own statement: the
+`select net.http_post(...)` part of the command above. Wait a few seconds,
+then check `net._http_response` shows status `200` and `public.job_runs` has a
+new `reminders` row with `ok` true.
+
+**Outside checks after a deploy** (from your terminal; do not paste the URL or
+key anywhere shared). Set
+`FN=https://<project-ref>.supabase.co/functions/v1/daily` (the Vault
+`functions_url` is the base without `/daily`):
+- `curl -i "$FN"` (GET) answers 405.
+- `curl -i -X POST "$FN"` (no header) answers 401 with the body
+  `{"error":"unauthorized"}`. That body comes from the function itself, so it
+  proves JWT verification is off and the secret check is on.
+- `curl -i -X POST -H 'x-cron-secret: wrong' "$FN"` answers 401.
+
+The database must also stay out of the Data API (D36). Each of these must be
+refused:
+- `curl -i "https://<project-ref>.supabase.co/rest/v1/job?select=*" -H "apikey: <publishable key>" -H "Accept-Profile: cron"`
+  answers 406 with code `PGRST106`. The same with `Accept-Profile: net` on
+  `.../rest/v1/_http_response` also answers 406 `PGRST106`.
+- A GraphQL probe as anon: POST `https://<project-ref>.supabase.co/graphql/v1`
+  with the same `apikey` header and body
+  `{"query":"{ jobCollection(first: 1) { edges { node { jobid } } } }"}`
+  answers "Unknown field" (or "pg_graphql extension is not enabled").
+
+**Alert note.** A day with no ok `reminders` row in `job_runs` means look right
+away. `health_check` already reports it (`last_reminders_ok_at`), and Task 23
+makes the watchdog fail on it. A run cut off mid-send can lose that day's
+reminders but never duplicates them.
 
 ## Deploy
 
