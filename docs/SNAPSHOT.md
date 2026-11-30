@@ -1,6 +1,6 @@
 # Project Snapshot
 
-**Last updated:** 2026-11-27 (end of session 20: delete account done; the app is LIVE on Cloudflare Workers with strict security headers; time zone fix)
+**Last updated:** 2026-11-29 (end of session 21: Task 21, daily reminder emails, built and security-reviewed; not live yet, rollout next session)
 
 Paste this whole file into a new session to pick up where we left off. The
 full reasoning behind each decision is in its own file under
@@ -17,7 +17,7 @@ are.
 > I'm building a household bill/finance tracker in this repo
 > (`~/Developer/finance-tracker`). Brainstorming is done, the design is
 > **approved** (`docs/design.md`), and the implementation plan is written
-> (`docs/plan.md`). Phase 2 is complete and live; Phase 3 (the app) is complete and the app is live (Tasks 10 to 20; D35 moved hosting to Cloudflare Workers static assets). Read `docs/SNAPSHOT.md`,
+> (`docs/plan.md`). Phase 2 is complete and live; Phase 3 (the app) is complete and the app is live (Tasks 10 to 20; D35 moved hosting to Cloudflare Workers static assets). Phase 4 has started: Task 21 (daily reminders) is built and committed but not live yet. Read `docs/SNAPSHOT.md`,
 > `docs/design.md`, and `docs/plan.md`, then continue from "Next step"
 > below. Record any new decision (with trade-offs and why) as a new file
 > `docs/decisions/NNN-short-slug.md`, add it to the table in this snapshot,
@@ -54,14 +54,16 @@ not money. Core needs:
   (home calendar), 13 (day list and pay sheet), 14 (new bill), 15 (edit
   bill, history, archive), 16 (category donut), and 17 (settings, create and
   leave household, CSV export), 18 (household screen, invites by email,
-  delete household), 19 (delete account) and 20 (deployed live, D35). V4's
+  delete household), 19 (delete account) and 20 (deployed live, D35).
+  **Phase 4 has started:** Task 21 (daily reminder emails, D36) is built,
+  reviewed and committed; its live rollout is next. V4's
   iPhone half (PWA,
   deploy, home-screen check) waits until Aamir has his iPhone. Brainstorming followed the superpowers process: questions →
   playback → written design → reviewer check → approval → plan.
 - **Repo contents:** `README.md`, `.gitignore`, `docs/SNAPSHOT.md` (this
   file), `docs/design.md` (approved design), `docs/plan.md` (implementation
   plan), `docs/requirements.md`, `docs/decisions/` (one file per
-  decision, D1–D34), the app scaffold (Vite + React + TypeScript,
+  decision, D1–D36), the app scaffold (Vite + React + TypeScript,
   `src/lib/config.ts`, `vitest.config.ts`), local Supabase config
   (`supabase/`), `.env.example`, CI (`.github/workflows/ci.yml`),
   `supabase/functions/_shared/email.ts` (`sendEmail`),
@@ -587,6 +589,45 @@ not money. Core needs:
     Time)"), grouped by region, never the raw id with underscores.
   - **606 unit tests and 209 db tests pass.** Six commits, plus this
     snapshot.
+- **Session 21 (2026-11-29):**
+  - **Task 21, daily reminder emails, built in three commits plus D36, then a
+    whole-task security review and one fix wave.** Nothing is live yet.
+  - **Database:** `claim_reminders` finds every reminder due and claims it
+    in one statement, so overlapping runs never send the same one twice;
+    each person gets each kind (upcoming, due, overdue) at most once per
+    bill entry. "Today" is the person's own time zone (the household's if
+    they are in one). Paid entries, archived bills and switched-off
+    reminders get nothing; personal bills go only to their owner. The
+    functions are callable only by the server, and the claim never returns
+    a nickname, last-4 or pay link.
+  - **Changed from the plan:** releasing a failed send now gives back only
+    the exact reminders that failed, not the person's whole day; otherwise a
+    failed second run the same day would have re-sent the first run's emails.
+  - **The `daily` function:** one plain, calm email per person per day
+    (overdue first, then due today, then upcoming; amounts in the app's
+    format; bill names as plain text with line breaks removed; no names in
+    the subject). It has no sign-in check, so a cron secret is the only gate:
+    POST only, refuses to run with a missing or short secret, compares in
+    constant time, no CORS, and responses, logs and the run record hold
+    counts only. A failed email releases that person's reminders for the
+    next day's retry.
+  - **The schedule:** pg_cron runs it daily at 16:00 UTC (8 a.m. PT, 9 a.m.
+    in summer), calling the function through pg_net. The job reads the
+    address and the secret from Vault when it runs, so its stored text holds
+    neither. Locally it runs end to end through the real `net.http_post`.
+  - **D36 (Aamir):** enabling pg_net makes Supabase grant the API roles
+    access to `net`, which our migrations can't revoke. Kept pg_cron + pg_net
+    and proved the API can't reach it; production checks the same settings
+    by hand.
+  - **Security first (Aamir):** every piece had an opus review, then one opus
+    review of the whole task. It found that production never checked the
+    Data API's extra search path (GraphQL would expose `http_post` if `net`
+    were added there); the runbook now checks it before the push, with
+    probes that can actually fail. `docs/operations.md` has the full
+    10-step rollout; Aamir creates the secret himself and Claude never sees
+    it.
+  - **641 unit tests and 257 db tests pass.** Five commits plus this
+    snapshot, all unpushed until Aamir's go-ahead.
 - **Mockups:** stored locally in `.superpowers/brainstorm/` (git-ignored, not
   pushed). The final picks are `minimal-v1.html` (layout), `pastel-v1.html`
   (theme, calendar, and donut A), and `screens-v1.html` + `screens-v2.html`
@@ -637,6 +678,7 @@ discussed).
 | [D31](decisions/031-pause-check-on-live-project.md) | **Drop the early pause test (V2).** Supabase documents that API calls prevent pausing. Instead, watch the live project for a pause-warning email for its first 3 weeks. (Aamir's choice after the plan review.) | Decided |
 | [D32](decisions/032-public-repo-exposure.md) | **The public repo never identifies the live app:** no project URL or ref, Pages address, sender Gmail, bucket name, or family emails. The deploy script fills them in from git-ignored files. **Supabase Auth sends at most 10 emails an hour**, so code-request spam to a known email can't use up Gmail's daily limit. Turnstile CAPTCHA only if abuse appears. (Aamir, after a pre-push check.) | Decided |
 | [D33](decisions/033-no-passwords-at-all.md) | **No password ever works.** A trigger on Supabase's user table blanks every password, so an attacker's sign-up for an invited email (which D23's test showed survives the real person's code sign-in) can never be used. Sign-in stays code-only (D18); the invite design and the hook (D23) stay. Tests and CI guard it; D23's fallback stays in reserve. (Aamir, after Task 3's test failed.) | Decided |
+| [D36](decisions/036-pg-net-grants.md) | **Schedule reminders with pg_cron + pg_net, and accept Supabase's grants on `net`.** The grants can't be revoked by our migrations; tests prove the API can't reach them (REST refuses, GraphQL lists nothing, no exposed function or view refers to `net`), and production checks the Data API's exposed schemas and extra search path by hand. (Aamir, after the grants turned up in Task 21.) | Decided |
 | [D35](decisions/035-host-on-workers-static-assets.md) | **Host on Cloudflare Workers static assets, not Pages.** Same `_headers`, SPA mode, preview URLs off, config generated at deploy time so the name stays out of the repo, minimal Wrangler scopes, Aamir runs deploys in his own terminal. (Aamir, after Pages delegated to Workers.) | Decided |
 | [D34](decisions/034-housemates-read-full-profiles.md) | **Housemates may read each other's full profile row** (time zone, reminder settings), as the plan's data model has it, but **not edit it**; the app shows only names. A deliberate exception to §9's wording; a test pins it. (Aamir, after the test audit.) | Decided |
 
@@ -989,6 +1031,28 @@ and the invite details.
     `OfflineBanner` live region.
 - **Still open for Aamir:** the per-inviter invite cap.
 
+**New calls from session 21 (not yet reviewed by Aamir, except where noted):**
+- **pg_cron + pg_net with Supabase's grants on `net` accepted, proven
+  unreachable** (D36, Aamir).
+- **Release by exact reminders,** not by person and day (a plan change, so a
+  failed rerun can't re-send earlier emails).
+- **One time zone per person for reminders:** the household's if they are in
+  one, else their own, for personal bills too (only differs from the app if
+  a member's own zone differs from the household's).
+- **At most once, not at least once:** a run cut off midway can lose that
+  day's reminders but never duplicates them; the health check flags a day
+  with no successful run (enforced from Task 23). One rare case can send a
+  duplicate: the mail server accepts an email and then the connection
+  errors. A rare duplicate was preferred over a lost reminder.
+- **Hardening beyond the plan:** constant-time secret check with a 32-char
+  minimum, a catch-all that logs only fixed text, `APP_URL` must be https
+  (or localhost), line-break characters stripped from bill names.
+- **The local cron job stays active** (it fires at 8 a.m. PT on the local
+  stack and in CI; tests don't depend on it).
+- **Polish-pass additions:** the invite function's `APP_URL` check accepts
+  `http://localhost@evil.com`-style values (owner-set, low risk); match
+  `daily`'s stricter rule next time invite is deployed.
+
 Any new calls go in a fresh list here.
 
 ## Ruled out (and why)
@@ -1023,11 +1087,16 @@ None. Everything needed to plan the build is decided.
 
 ## Next step
 
-1. **Phase 4, starting with Task 21: daily reminder emails** (idempotent,
-   D29), then Task 22 (retention and heads-up emails), Task 23 (turn the
-   health watchdog on), Task 24 (encrypted weekly backups, needs Aamir's
-   Backblaze account). Every future app deploy: Aamir runs
-   `npm run deploy -- --check` then `npm run deploy` in his own Terminal.
+1. **Task 21 live rollout (next session, with Aamir):** follow
+   `docs/operations.md` "Daily reminders", steps 0 to 9, in order. Tell the
+   household first (the first run sends a backlog). Aamir does the dashboard
+   steps and creates the secret himself; Claude runs `db push --linked`, the
+   function deploy and the read-only checks, with a go-ahead for each. Push
+   the session 21 commits first and watch CI.
+   Then Task 22 (retention and heads-up emails), Task 23 (turn the health
+   watchdog on), Task 24 (encrypted weekly backups, needs Aamir's Backblaze
+   account). Every future app deploy: Aamir runs `npm run deploy -- --check`
+   then `npm run deploy` in his own Terminal.
 2. **Watch the daily health Action.** A failure email from GitHub means
    look right away.
 3. **V4: the iPhone install check,** whenever Aamir has his iPhone and a
