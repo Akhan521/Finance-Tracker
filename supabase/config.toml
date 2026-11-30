@@ -440,3 +440,8 @@ verify_jwt = true
 
 [functions.invite]
 verify_jwt = true
+
+# Called by the cron job, not by a signed-in person: the function checks the
+# x-cron-secret header itself.
+[functions.daily]
+verify_jwt = false

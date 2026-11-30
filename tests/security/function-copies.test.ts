@@ -13,6 +13,12 @@ describe('invite and delete-account share their helper copies', () => {
   });
 });
 
+describe('daily shares keys.ts with invite', () => {
+  test('keys.ts is identical', () => {
+    expect(read('daily/keys.ts')).toBe(read('invite/keys.ts'));
+  });
+});
+
 describe('resolvePublicKeys', () => {
   const env: Record<string, string> = {
     SUPABASE_URL: 'http://kong:8000',
