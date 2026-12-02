@@ -412,6 +412,9 @@ isOneToOne: false
 "release_reminders":
 { Args: { "p_entry_ids": (string)[],"p_kinds": (string)[],"p_local_date": string,"p_profile": string }; Returns: undefined
                            },
+"run_maintenance":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "scope_today":
 { Args: { "p_household": string,"p_owner": string }; Returns: string
                            },
