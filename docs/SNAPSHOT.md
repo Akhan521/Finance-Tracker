@@ -1,6 +1,6 @@
 # Project Snapshot
 
-**Last updated:** 2026-11-29 (end of session 21: Task 21, daily reminder emails, built and security-reviewed; not live yet, rollout next session)
+**Last updated:** 2026-12-01 (end of session 22: Task 21 daily reminders LIVE and verified end to end; Task 22 piece 1, nightly upkeep and retention, committed but not live)
 
 Paste this whole file into a new session to pick up where we left off. The
 full reasoning behind each decision is in its own file under
@@ -17,7 +17,7 @@ are.
 > I'm building a household bill/finance tracker in this repo
 > (`~/Developer/finance-tracker`). Brainstorming is done, the design is
 > **approved** (`docs/design.md`), and the implementation plan is written
-> (`docs/plan.md`). Phase 2 is complete and live; Phase 3 (the app) is complete and the app is live (Tasks 10 to 20; D35 moved hosting to Cloudflare Workers static assets). Phase 4 has started: Task 21 (daily reminders) is built and committed but not live yet. Read `docs/SNAPSHOT.md`,
+> (`docs/plan.md`). Phase 2 is complete and live; Phase 3 (the app) is complete and the app is live (Tasks 10 to 20; D35 moved hosting to Cloudflare Workers static assets). Phase 4 has started: Task 21 (daily reminders) is live; Task 22 (retention) is part built. Read `docs/SNAPSHOT.md`,
 > `docs/design.md`, and `docs/plan.md`, then continue from "Next step"
 > below. Record any new decision (with trade-offs and why) as a new file
 > `docs/decisions/NNN-short-slug.md`, add it to the table in this snapshot,
@@ -55,8 +55,9 @@ not money. Core needs:
   bill, history, archive), 16 (category donut), and 17 (settings, create and
   leave household, CSV export), 18 (household screen, invites by email,
   delete household), 19 (delete account) and 20 (deployed live, D35).
-  **Phase 4 has started:** Task 21 (daily reminder emails, D36) is built,
-  reviewed and committed; its live rollout is next. V4's
+  **Phase 4 has started:** Task 21 (daily reminder emails, D36) is live and
+  verified end to end. Task 22 (retention, heads-ups, session cap, nightly
+  upkeep) is part built: piece 1 of 3 is committed, not yet live. V4's
   iPhone half (PWA,
   deploy, home-screen check) waits until Aamir has his iPhone. Brainstorming followed the superpowers process: questions →
   playback → written design → reviewer check → approval → plan.
@@ -628,6 +629,46 @@ not money. Core needs:
     it.
   - **641 unit tests and 257 db tests pass.** Five commits plus this
     snapshot, all unpushed until Aamir's go-ahead.
+- **Session 22 (2026-12-01):**
+  - **Task 21 went live, steps 0 to 9 of `docs/operations.md`, with Claude
+    driving and Aamir doing the secret and the household heads-up.**
+    Migrations pushed (dry run first: exactly the two, no seed); privileges
+    checked on live (app access unchanged, new objects locked, `cron` and
+    `vault` closed); outside probes all refused (REST 406 for `cron`, `net`,
+    `vault`; the new table and functions 401; GraphQL not enabled); `daily`
+    deployed with JWT verification off and every bad or missing secret
+    refused by the function itself; the job created with no URL or secret
+    in its text; a hand run returned 200 with counts only; the invocation
+    log holds no secret header or value.
+  - **Real email checked:** Claude added a $1 personal test bill in Aamir's
+    signed-in browser, ran the job once, and the email arrived in his inbox
+    (not spam) reading exactly as designed; the bill was then archived.
+  - **Caught before the first run:** the runbook's `openssl rand -hex 32 |
+    pbcopy` kept openssl's line ending, so both secret copies were 65
+    characters and every run would have failed with 401 (HTTP trims the
+    header). A value-free shape and digest check found it; Aamir regenerated
+    with `| tr -d '\n'`. The runbook now has the fixed command and the
+    shape check, and the digest format is confirmed (plain SHA-256).
+  - **"Automatically expose new tables" is now off on live** (Aamir, on
+    Claude's recommendation). New objects get no API access until a
+    migration grants it. It also stops the default grants to the server
+    key, so future migrations must grant `service_role` explicitly.
+  - **Kept JWT verification off on `daily`** after Aamir asked: the only
+    JWTs the cron could send are the public anon key (no gain) or the
+    all-powerful service key (worse if leaked); the 256-bit cron secret is
+    the narrower gate.
+  - **Task 22 piece 1, nightly upkeep and retention:** `run_maintenance()`
+    runs at 09:15 UTC (1:15 a.m. PT): extends entries 12 months out (a real
+    gap until now), deletes entries, payments and history past each window
+    (household window for household data, the person's own for personal),
+    deletes long-archived bills only once no entries or history remain,
+    deletes sessions over 30 days old (D23), prunes ended invites and old
+    job runs, and records counts only. Each step is isolated. Review found
+    that deleting an archived bill would have erased its recent history
+    and that `archived_at` could be backdated by any member; both fixed (a
+    history guard, and the server now stamps the archive time).
+  - **641 unit tests and 281 db tests pass.** Two commits plus this
+    snapshot.
 - **Mockups:** stored locally in `.superpowers/brainstorm/` (git-ignored, not
   pushed). The final picks are `minimal-v1.html` (layout), `pastel-v1.html`
   (theme, calendar, and donut A), and `screens-v1.html` + `screens-v2.html`
@@ -1053,6 +1094,23 @@ and the invite details.
   `http://localhost@evil.com`-style values (owner-set, low risk); match
   `daily`'s stricter rule next time invite is deployed.
 
+**New calls from session 22 (not yet reviewed by Aamir, except where noted):**
+- **Automatically expose new tables: off on live** (Aamir).
+- **JWT verification stays off on `daily`** (Aamir asked; reasoning above).
+- **The maintenance job lives in a migration** (no URL or secret, so not
+  location-specific), unlike the reminder job.
+- **`archived_at` is stamped by the server** and can't be changed once set
+  (restore still works): closes a backdating path that the new cleanup
+  would otherwise have turned into erasing a bill's history.
+- **Archived bills are deleted only after all their history ages out.**
+- **Heads-ups (pieces 2 and 3, approved split):** the claim also returns
+  which household it was for, so a failed send can be retried; a co-owner
+  may rarely get a second copy. The month named is the month that goes
+  first.
+- **Polish-pass additions:** Aamir's Agentation dev toolbar (uncommitted)
+  imports its package statically in `src/main.tsx`; make it a dev-only
+  import before it is ever committed or deployed.
+
 Any new calls go in a fresh list here.
 
 ## Ruled out (and why)
@@ -1087,13 +1145,12 @@ None. Everything needed to plan the build is decided.
 
 ## Next step
 
-1. **Task 21 live rollout (next session, with Aamir):** follow
-   `docs/operations.md` "Daily reminders", steps 0 to 9, in order. Tell the
-   household first (the first run sends a backlog). Aamir does the dashboard
-   steps and creates the secret himself; Claude runs `db push --linked`, the
-   function deploy and the read-only checks, with a go-ahead for each. Push
-   the session 21 commits first and watch CI.
-   Then Task 22 (retention and heads-up emails), Task 23 (turn the health
+1. **Task 22, pieces 2 and 3, then its rollout.** Piece 2: heads-up claims
+   (claim, release, and the trigger that resets a heads-up when a window
+   changes). Piece 3: the heads-up email, sent by `daily` after reminders.
+   Then one security review of the whole task, a push, `db push --linked`
+   for the new migrations, a redeploy of `daily`, outside checks, and an
+   `operations.md` maintenance section. Then Task 23 (turn the health
    watchdog on), Task 24 (encrypted weekly backups, needs Aamir's Backblaze
    account). Every future app deploy: Aamir runs `npm run deploy -- --check`
    then `npm run deploy` in his own Terminal.
