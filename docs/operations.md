@@ -71,15 +71,22 @@ of these by hand in the dashboard (verified 2026-11-05 unless noted).
 - [x] Invite user, Change email address, Reset password, Reauthentication:
   subject "Your Bills code", body = `supabase/templates/code.html`
 
-**Project Settings → Data API**
-- [ ] Exposed schemas are exactly `public` and `graphql_public`; never `net`,
+**Project Settings → Data API** (verified 2026-12-01)
+- [x] Exposed schemas are exactly `public` and `graphql_public`; never `net`,
   `cron`, `vault` or `extensions`. Supabase grants the API roles access to
   `net` and PUBLIC can run `net.http_post`, so exposing it would let anyone
   send HTTP requests from the database and read queued headers (D36).
-- [ ] Extra search path is `public, extensions`; never `net` or `cron`.
+- [x] Extra search path is `public, extensions`; never `net` or `cron`.
   GraphQL reflects every schema on the search path where the role has usage,
   and anon has usage on `net`, so `net` there would offer `http_post` to anon
   even with the exposed schemas clean (D36).
+- [x] Automatically expose new tables: **off** (Supabase recommends it off).
+  New objects get no API access until a migration grants it, so a forgotten
+  grant fails closed. It also stops the default grants to `service_role` on
+  new tables, sequences and functions: a migration whose object an Edge
+  Function uses with the secret key must `grant ... to service_role`
+  explicitly (the local stack still has the old defaults, so tests won't
+  catch a missing grant).
 
 **Authentication → Auth Hooks** (verified 2026-11-06)
 - [x] Before User Created: enabled, Postgres, `public.hook_before_user_created`
@@ -91,15 +98,15 @@ of these by hand in the dashboard (verified 2026-11-05 unless noted).
   maintenance run, and the daily health workflow reads it through
   `health_check`.
 
-**Database → Extensions, Vault and the daily job** (see "Daily reminders")
-- [ ] Migration `cron` applied: `pg_cron` and `pg_net` are enabled (`pg_net` in
+**Database → Extensions, Vault and the daily job** (see "Daily reminders"; verified 2026-12-01)
+- [x] Migration `cron` applied: `pg_cron` and `pg_net` are enabled (`pg_net` in
   schema `extensions`).
-- [ ] Vault secrets `cron_secret` and `functions_url` exist.
-- [ ] Edge Function secret `CRON_SECRET` is set, and the same value is the
+- [x] Vault secrets `cron_secret` and `functions_url` exist.
+- [x] Edge Function secret `CRON_SECRET` is set, and the same value is the
   Vault `cron_secret`.
-- [ ] Function `daily` is deployed with JWT verification off
+- [x] Function `daily` is deployed with JWT verification off
   (`--no-verify-jwt`).
-- [ ] Cron job `reminders-daily` exists and is active
+- [x] Cron job `reminders-daily` exists and is active
   (`select jobname, schedule, active from cron.job;`).
 
 **The approved list.** Emails that may sign up without an invite live in
@@ -190,8 +197,11 @@ household first.
 **Create the secret without it passing through anyone.** Same pattern as
 `health_token`:
 1. In a plain Terminal window (never through Claude Code or a `!` command),
-   run `openssl rand -hex 32 | pbcopy`. The value goes to the clipboard and
-   never appears on screen.
+   run `openssl rand -hex 32 | tr -d '\n' | pbcopy`. The value goes to the
+   clipboard and never appears on screen. The `tr` matters: without it the
+   clipboard keeps openssl's line ending, both dashboard fields store it,
+   and every run fails with 401 (HTTP strips trailing whitespace from the
+   header, so the function receives 64 characters, not 65).
 2. Paste it into Apple Passwords, then into the Vault UI (Integrations →
    Vault → Add secret) as `cron_secret`.
 3. Paste the same value into the dashboard (Edge Functions → Secrets) as
@@ -202,12 +212,14 @@ household first.
    and rotate away from 16:00 UTC so no run lands mid-change.
 
 **Confirm the two copies match without revealing them.** Supabase shows each
-function secret as a SHA-256 digest (dashboard Edge Functions → Secrets, or
-`npx supabase secrets list`). Compare it with the Vault copy:
+function secret as the plain SHA-256 hex digest of its value (dashboard Edge
+Functions → Secrets, or `npx supabase secrets list`; verified 2026-12-01).
+Compare it with the Vault copy:
 `select encode(extensions.digest(decrypted_secret, 'sha256'), 'hex') from vault.decrypted_secrets where name = 'cron_secret';`
-Equal digests mean equal values; this also catches a pasted trailing newline.
-If the dashboard's digest is in a different format, fall back to the hand run
-below: it must return 200, not 401.
+Equal digests mean equal values. They don't catch a stray character that
+both copies share, so also check the shape (it must return `true`):
+`select decrypted_secret ~ '^[0-9a-f]{64}$' from vault.decrypted_secrets where name = 'cron_secret';`
+The hand run below must then return 200, not 401.
 
 **The functions URL.** In the Vault UI add a secret named `functions_url` with
 the value `https://<project-ref>.supabase.co/functions/v1` (your project's
