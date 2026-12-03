@@ -1,6 +1,6 @@
 # Project Snapshot
 
-**Last updated:** 2026-12-01 (end of session 22: Task 21 daily reminders LIVE and verified end to end; Task 22 piece 1, nightly upkeep and retention, committed but not live)
+**Last updated:** 2026-12-02 (session 22, second day: Task 22 fully built and security-reviewed, not live yet; Agentation dev toolbar committed)
 
 Paste this whole file into a new session to pick up where we left off. The
 full reasoning behind each decision is in its own file under
@@ -17,7 +17,7 @@ are.
 > I'm building a household bill/finance tracker in this repo
 > (`~/Developer/finance-tracker`). Brainstorming is done, the design is
 > **approved** (`docs/design.md`), and the implementation plan is written
-> (`docs/plan.md`). Phase 2 is complete and live; Phase 3 (the app) is complete and the app is live (Tasks 10 to 20; D35 moved hosting to Cloudflare Workers static assets). Phase 4 has started: Task 21 (daily reminders) is live; Task 22 (retention) is part built. Read `docs/SNAPSHOT.md`,
+> (`docs/plan.md`). Phase 2 is complete and live; Phase 3 (the app) is complete and the app is live (Tasks 10 to 20; D35 moved hosting to Cloudflare Workers static assets). Phase 4 has started: Task 21 (daily reminders) is live; Task 22 (retention) is built and reviewed, not live yet. Read `docs/SNAPSHOT.md`,
 > `docs/design.md`, and `docs/plan.md`, then continue from "Next step"
 > below. Record any new decision (with trade-offs and why) as a new file
 > `docs/decisions/NNN-short-slug.md`, add it to the table in this snapshot,
@@ -57,7 +57,7 @@ not money. Core needs:
   delete household), 19 (delete account) and 20 (deployed live, D35).
   **Phase 4 has started:** Task 21 (daily reminder emails, D36) is live and
   verified end to end. Task 22 (retention, heads-ups, session cap, nightly
-  upkeep) is part built: piece 1 of 3 is committed, not yet live. V4's
+  upkeep) is built, committed and security-reviewed (GO), not yet live. V4's
   iPhone half (PWA,
   deploy, home-screen check) waits until Aamir has his iPhone. Brainstorming followed the superpowers process: questions →
   playback → written design → reviewer check → approval → plan.
@@ -669,6 +669,35 @@ not money. Core needs:
     history guard, and the server now stamps the archive time).
   - **641 unit tests and 281 db tests pass.** Two commits plus this
     snapshot.
+- **Session 22, second day (2026-12-02):**
+  - **Agentation (Aamir's dev toolbar) committed properly:** loaded through
+    a dynamic import inside the dev-only check, so none of it reaches the
+    production build (proved by searching the build); version pinned
+    exactly; `npm audit` clean for it. Its license is source-available
+    (PolyForm Shield), fine for a dev tool that never ships. The first note
+    through it made the Home top-bar buttons 44 px tap targets.
+  - **Task 22 piece 2, heads-up claims:** about a month before data first
+    passes its window, the owners (household data) or the person (personal
+    data) are claimed once for a heads-up; a failed email gives the claim
+    back for a retry; changing a window starts a new cycle. Server-only,
+    with explicit grants, plus a new test that reads the migrations and
+    fails if any server-key function lacks an explicit grant (live no
+    longer grants it by default).
+  - **Task 22 piece 3, the heads-up email,** sent by `daily` after
+    reminders, in wording Aamir chose after Claude checked the app's real
+    labels: "Home keeps bill history for a set time. Bills and payments
+    from December 2023 and earlier will be removed soon. To keep a copy,
+    open Settings and tap "Export to spreadsheet". To keep history longer,
+    change "Keep history for" on the Household screen." It never promises
+    "next month".
+  - **Whole-task security review: GO,** nothing Critical or Important. No
+    member can change the household window; nothing can be deleted before
+    about October 2027 whatever anyone sets. Its one design note: deletion
+    isn't yet gated on the heads-up having gone out, so shortening a
+    window deletes at the next nightly run. Aamir chose to add a 30-day
+    gate next session, before going live.
+  - **675 unit tests and 313 db tests pass.** Three commits plus this
+    snapshot; no live changes today (Aamir's call).
 - **Mockups:** stored locally in `.superpowers/brainstorm/` (git-ignored, not
   pushed). The final picks are `minimal-v1.html` (layout), `pastel-v1.html`
   (theme, calendar, and donut A), and `screens-v1.html` + `screens-v2.html`
@@ -1107,9 +1136,14 @@ and the invite details.
   which household it was for, so a failed send can be retried; a co-owner
   may rarely get a second copy. The month named is the month that goes
   first.
-- **Polish-pass additions:** Aamir's Agentation dev toolbar (uncommitted)
-  imports its package statically in `src/main.tsx`; make it a dev-only
-  import before it is ever committed or deployed.
+- **Agentation:** committed with a dev-only import (done 2026-12-02).
+- **Next: a 30-day heads-up gate** (Aamir, 2026-12-02): delete a scope's
+  old data only once its heads-up went out 30 or more days ago.
+- **Deferred:** 9 `npm audit` findings in build and deploy tools (none
+  ship to the browser; npm's automatic fix would downgrade Wrangler, so
+  it waits for a separate dependency review).
+- **Polish:** the Home top-bar buttons now have 44 px tap targets; other
+  small targets remain on the list.
 
 Any new calls go in a fresh list here.
 
@@ -1145,15 +1179,15 @@ None. Everything needed to plan the build is decided.
 
 ## Next step
 
-1. **Task 22, pieces 2 and 3, then its rollout.** Piece 2: heads-up claims
-   (claim, release, and the trigger that resets a heads-up when a window
-   changes). Piece 3: the heads-up email, sent by `daily` after reminders.
-   Then one security review of the whole task, a push, `db push --linked`
-   for the new migrations, a redeploy of `daily`, outside checks, and an
-   `operations.md` maintenance section. Then Task 23 (turn the health
-   watchdog on), Task 24 (encrypted weekly backups, needs Aamir's Backblaze
-   account). Every future app deploy: Aamir runs `npm run deploy -- --check`
-   then `npm run deploy` in his own Terminal.
+1. **The 30-day heads-up gate, then the Task 22 rollout.** The gate: the
+   nightly cleanup deletes a scope's old data only once its heads-up went
+   out at least 30 days ago (heads-up eligibility also counts history).
+   Then go live in the security review's order: dry run, `db push
+   --linked`, checks on live, redeploy `daily`, verify the first 1:15 a.m.
+   and 8 a.m. runs, then an `operations.md` maintenance section. Then Task
+   23 (turn the health watchdog on), Task 24 (encrypted weekly backups,
+   needs Aamir's Backblaze account). Every future app deploy: Aamir runs
+   `npm run deploy -- --check` then `npm run deploy` in his own Terminal.
 2. **Watch the daily health Action.** A failure email from GitHub means
    look right away.
 3. **V4: the iPhone install check,** whenever Aamir has his iPhone and a
