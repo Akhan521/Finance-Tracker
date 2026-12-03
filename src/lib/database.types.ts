@@ -358,6 +358,11 @@ isOneToOne: false
 "can_access_bill":
 { Args: { "p_bill": string }; Returns: boolean
                            },
+"claim_heads_ups":
+{ Args: { "p_now": string }; Returns: {
+              "email": string,"household_id": string,"household_name": string,"profile_id": string,"removal_month": string,"scope": string
+            }[]
+                           },
 "claim_reminders":
 { Args: { "p_now": string }; Returns: {
               "amount_cents": number,"bill_name": string,"due_date": string,"email": string,"entry_id": string,"kind": string,"local_date": string,"profile_id": string
@@ -408,6 +413,9 @@ isOneToOne: false
                            },
 "record_job_run":
 { Args: { "p_detail": string,"p_job": string,"p_ok": boolean }; Returns: undefined
+                           },
+"release_heads_up":
+{ Args: { "p_household": string,"p_profile": string }; Returns: undefined
                            },
 "release_reminders":
 { Args: { "p_entry_ids": (string)[],"p_kinds": (string)[],"p_local_date": string,"p_profile": string }; Returns: undefined
