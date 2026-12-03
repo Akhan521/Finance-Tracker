@@ -60,3 +60,63 @@ export function buildReminderEmail(
     text: [...sorted.map(line), '', appUrl, '', 'Turn reminders off in Settings.', ''].join('\n'),
   }
 }
+
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+]
+
+// 'December 2023' read straight from YYYY-MM-DD; new Date() would shift by time zone.
+// Throws on anything else, so a bad value fails that send (and the scope is
+// released for a retry) instead of emailing broken text.
+function monthYear(iso: string): string {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])-\d{2}$/.exec(iso)
+  if (!m) throw new Error('bad month')
+  return `${MONTH_NAMES[Number(m[2]) - 1]} ${Number(m[1])}`
+}
+
+// The heads-up before old history is removed (plain text). It never says
+// "next month": shortening a window can make the nightly cleanup remove data
+// the same night. Only the household name and the month come from the database.
+export function buildHeadsUpEmail(
+  scope: 'household' | 'personal',
+  householdName: string | null,
+  removalMonth: string,
+  appUrl: string,
+): { subject: string; text: string } {
+  const month = monthYear(removalMonth)
+  const copy = 'To keep a copy, open Settings and tap "Export to spreadsheet".'
+  const lines =
+    scope === 'household'
+      ? [
+          `${oneLine(householdName ?? '')} keeps bill history for a set time. Bills and payments from ${month} and earlier will be removed soon.`,
+          '',
+          copy,
+          'To keep history longer, change "Keep history for" on the Household screen.',
+          '',
+          appUrl,
+          '',
+          `You're getting this because you're an owner of ${oneLine(householdName ?? '')}.`,
+          '',
+        ]
+      : [
+          `Your personal bills and payments from ${month} and earlier will be removed soon.`,
+          '',
+          copy,
+          'To keep history longer, change "Keep history for" in Settings.',
+          '',
+          appUrl,
+          '',
+        ]
+  return { subject: 'Bills: old bill history will be removed soon', text: lines.join('\n') }
+}

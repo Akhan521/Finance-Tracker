@@ -10,7 +10,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.118.0'
 import { sendEmail } from '../_shared/email.ts'
 import { appUrlOk, checkCronSecret } from './gate.ts'
 import { resolveKeys } from './keys.ts'
-import { type ClaimedRow, runReminders } from './run.ts'
+import { type ClaimedHeadUp, type ClaimedRow, runReminders } from './run.ts'
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -59,6 +59,17 @@ Deno.serve(async (req: Request): Promise<Response> => {
         const { data, error } = await admin.rpc('claim_reminders', { p_now: now.toISOString() })
         return { rows: (data ?? []) as ClaimedRow[], error: error !== null }
       },
+      claimHeadsUps: async (now) => {
+        const { data, error } = await admin.rpc('claim_heads_ups', { p_now: now.toISOString() })
+        return { rows: (data ?? []) as ClaimedHeadUp[], error: error !== null }
+      },
+      releaseHeadsUp: async (household, profile) => {
+        const { error } = await admin.rpc('release_heads_up', {
+          p_household: household,
+          p_profile: profile,
+        })
+        return { error: error !== null }
+      },
       send: sendEmail,
       release: async (profile, localDate, entryIds, kinds) => {
         const { error } = await admin.rpc('release_reminders', {
@@ -82,6 +93,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return json(500, { error: 'server_error' })
   }
 
-  const { recordFailed, ...counts } = result
-  return json(result.ok && !recordFailed ? 200 : 500, counts)
+  const { recordFailed, headUps, headUpFailed, ...counts } = result
+  return json(result.ok && !recordFailed ? 200 : 500, {
+    ...counts,
+    heads_ups: headUps,
+    heads_up_failed: headUpFailed,
+  })
 })

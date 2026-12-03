@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'vitest';
-import { buildReminderEmail, type ReminderItem } from '../../supabase/functions/_shared/reminder-email.ts';
+import {
+  buildHeadsUpEmail,
+  buildReminderEmail,
+  type ReminderItem,
+} from '../../supabase/functions/_shared/reminder-email.ts';
 import { formatCents } from './money.ts';
 
 const item = (o: Partial<ReminderItem> = {}): ReminderItem => ({
@@ -112,4 +116,90 @@ describe('buildReminderEmail', () => {
       'Due today: Zebra, $412',
     ]);
   });
+});
+
+describe('buildHeadsUpEmail', () => {
+  const SUBJECT = 'Bills: old bill history will be removed soon';
+
+  test('household text, exactly', () => {
+    const { subject, text } = buildHeadsUpEmail('household', 'The Smiths', '2023-12-01', 'https://app.example');
+    expect(subject).toBe(SUBJECT);
+    expect(text).toBe(
+      [
+        'The Smiths keeps bill history for a set time. Bills and payments from December 2023 and earlier will be removed soon.',
+        '',
+        'To keep a copy, open Settings and tap "Export to spreadsheet".',
+        'To keep history longer, change "Keep history for" on the Household screen.',
+        '',
+        'https://app.example',
+        '',
+        "You're getting this because you're an owner of The Smiths.",
+        '',
+      ].join('\n'),
+    );
+  });
+
+  test('personal text, exactly', () => {
+    const { subject, text } = buildHeadsUpEmail('personal', null, '2024-01-01', 'https://app.example');
+    expect(subject).toBe(SUBJECT);
+    expect(text).toBe(
+      [
+        'Your personal bills and payments from January 2024 and earlier will be removed soon.',
+        '',
+        'To keep a copy, open Settings and tap "Export to spreadsheet".',
+        'To keep history longer, change "Keep history for" in Settings.',
+        '',
+        'https://app.example',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  test('every month is named in full, read from the string', () => {
+    const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    names.forEach((n, i) => {
+      const mm = String(i + 1).padStart(2, '0');
+      const { text } = buildHeadsUpEmail('personal', null, `2023-${mm}-01`, 'https://x');
+      expect(text).toContain(`from ${n} 2023 and earlier`);
+    });
+  });
+
+  test('the subject never has the household name; labels match the app; no "next month"', () => {
+    for (const scope of ['household', 'personal'] as const) {
+      const { subject, text } = buildHeadsUpEmail(scope, 'Secret Family', '2023-12-01', 'https://x');
+      expect(subject).not.toContain('Secret');
+      expect(text.toLowerCase()).not.toContain('next month');
+      expect(text).toContain('Export to spreadsheet');
+      expect(text).toContain('Keep history for');
+      expect(text).not.toContain('Settings →');
+    }
+    expect(buildHeadsUpEmail('household', 'X', '2023-12-01', 'https://x').text).toContain('on the Household screen');
+    expect(buildHeadsUpEmail('household', 'X', '2023-12-01', 'https://x').text).toContain("you're an owner of X.");
+    const personal = buildHeadsUpEmail('personal', null, '2023-12-01', 'https://x').text;
+    expect(personal).toContain('"Keep history for" in Settings.');
+    expect(personal).not.toContain('owner');
+  });
+
+  test.each([['\r'], ['\n'], ['\t'], ['\v'], ['\f'], ['\u0085'], ['\u2028'], ['\u2029']])(
+    'the line break character %j in a household name becomes a space, in both places',
+    (ch) => {
+      const { text } = buildHeadsUpEmail('household', `A${ch}B`, '2023-12-01', 'https://x');
+      expect(text.split('\n')[0]).toContain('A B keeps bill history');
+      expect(text).toContain("owner of A B.");
+      expect(text.split(/[\r\v\f\u0085\u2028\u2029]/)).toHaveLength(1);
+      expect(text.split('\n')).toHaveLength(9);
+    },
+  );
+
+  test('a household name goes through as plain text, unchanged', () => {
+    const { text } = buildHeadsUpEmail('household', '<b>Home</b> =1+1', '2023-12-01', 'https://x');
+    expect(text).toContain('<b>Home</b> =1+1 keeps bill history');
+  });
+
+  test.each([[''], ['garbage'], ['2023-13-01'], ['2023-00-01'], ['2023-1-01'], ['December 2023'], ['2023-12']])(
+    'an invalid removal month %j throws',
+    (bad) => {
+      expect(() => buildHeadsUpEmail('personal', null, bad, 'https://x')).toThrow();
+    },
+  );
 });

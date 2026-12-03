@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, test } from 'vitest';
-import { mailbox, newBill, newUser, sleep, sql } from '../helpers/db.ts';
+import { addMember, mailbox, newBill, newHousehold, newUser, sleep, sql } from '../helpers/db.ts';
 
 const API_URL = process.env.TEST_API_URL!;
 const MAILPIT_URL = process.env.TEST_MAILPIT_URL!;
@@ -19,9 +19,11 @@ const call = (headers: Record<string, string> = {}, method = 'POST') =>
   fetch(FN, { method, headers: { apikey: process.env.TEST_PUBLISHABLE_KEY!, ...headers } });
 
 const people: string[] = [];
+const households: string[] = [];
 afterAll(async () => {
   // Deleting the bill cascades to its entries and reminder claims.
   for (const id of people) await sql`delete from public.bills where owner_id = ${id}`;
+  for (const id of households) await sql`delete from public.households where id = ${id}`;
 });
 
 describe('daily function auth', () => {
@@ -56,7 +58,7 @@ describe('daily function run', () => {
     const res = await call({ 'x-cron-secret': cronSecret() });
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(['emails', 'failed', 'ok', 'people', 'reminders']);
+    expect(Object.keys(body).sort()).toEqual(['emails', 'failed', 'heads_up_failed', 'heads_ups', 'ok', 'people', 'reminders']);
     expect(body.ok).toBe(true);
     expect(body.failed).toBe(0);
 
@@ -81,7 +83,7 @@ describe('daily function run', () => {
       select ok, detail from public.job_runs
        where job = 'reminders' and finished_at >= ${t0}
        order by id`;
-    const run = runs.find((r) => /^people=\d+ emails=\d+ failed=0 reminders=\d+$/.test(r.detail as string));
+    const run = runs.find((r) => /^people=\d+ emails=\d+ failed=0 reminders=\d+ heads_ups=\d+ heads_up_failed=0$/.test(r.detail as string));
     expect(run, 'no ok counts-only reminders row after the request started').toBeDefined();
     expect(run!.ok).toBe(true);
     expect(run!.detail).not.toContain(user.email);
@@ -91,5 +93,66 @@ describe('daily function run', () => {
     expect((await call({ 'x-cron-secret': cronSecret() })).status).toBe(200);
     await sleep(500);
     expect(await mailbox.count(user.email)).toBe(1);
+  });
+});
+
+describe('daily function heads-ups', () => {
+  test('emails the owner once, not the member, and never repeats', async () => {
+    const owner = await newUser();
+    const member = await newUser();
+    people.push(owner.id, member.id);
+    const hName = `Heads ${owner.id.slice(0, 8)}`;
+    const h = await newHousehold(owner, hName);
+    households.push(h);
+    await addMember(h, owner, member);
+    // 36-month window; clear any claim state the setup left behind.
+    await sql`update public.households set retention_months = 36, heads_up_sent_at = null where id = ${h}`;
+    const b = await newBill(owner, { scope: 'household', household: h, schedule: 'once', anchor: '2020-01-01' });
+    await sql`delete from public.entries where bill_id = ${b.id}`;
+    // Inside the one-month band: 35 months and 14 days before the household's today.
+    await sql`
+      insert into public.entries (bill_id, due_date, expected_cents)
+      values (${b.id}, public.scope_today(${h}::uuid, null) - make_interval(months => 35, days => 14), 5000)`;
+
+    const [{ t0 }] = (await sql`select clock_timestamp() as t0`) as unknown as { t0: Date }[];
+    const res = await call({ 'x-cron-secret': cronSecret() });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, number>;
+    expect(body.heads_ups).toBeGreaterThanOrEqual(1);
+    expect(body.heads_up_failed).toBe(0);
+
+    for (let i = 0; i < 20 && (await mailbox.count(owner.email)) === 0; i++) await sleep(250);
+    expect(await mailbox.count(owner.email)).toBe(1);
+    expect(await mailbox.count(member.email)).toBe(0);
+
+    const q = encodeURIComponent(`to:"${owner.email}"`);
+    const list = (await (await fetch(`${MAILPIT_URL}/api/v1/search?query=${q}`)).json()) as {
+      messages: { ID: string; Subject: string }[];
+    };
+    expect(list.messages[0]!.Subject).toBe('Bills: old bill history will be removed soon');
+    const msg = (await (await fetch(`${MAILPIT_URL}/api/v1/message/${list.messages[0]!.ID}`)).json()) as {
+      Text: string;
+    };
+    const [{ m }] = (await sql`
+      select to_char(date_trunc('month', min(due_date)), 'FMMonth YYYY') as m
+        from public.entries where bill_id = ${b.id}`) as unknown as { m: string }[];
+    expect(msg.Text).toContain(`${hName} keeps bill history for a set time. Bills and payments from ${m} and earlier will be removed soon.`);
+    expect(msg.Text).toContain('Export to spreadsheet');
+    expect(msg.Text).toContain('Keep history for');
+    expect(msg.Text).toContain(`you're an owner of ${hName}.`);
+    expect(msg.Text).toContain('http://localhost:5173');
+
+    const runs = await sql`
+      select ok, detail from public.job_runs
+       where job = 'reminders' and finished_at >= ${t0}
+       order by id`;
+    const run = runs.find((r) => /^people=\d+ emails=\d+ failed=0 reminders=\d+ heads_ups=[1-9]\d* heads_up_failed=0$/.test(r.detail as string));
+    expect(run, 'no counts-only row with heads_ups after the request started').toBeDefined();
+    for (const s of [owner.email, member.email, hName, h, owner.id]) expect(run!.detail).not.toContain(s);
+
+    // A second call sends no second heads-up.
+    expect((await call({ 'x-cron-secret': cronSecret() })).status).toBe(200);
+    await sleep(500);
+    expect(await mailbox.count(owner.email)).toBe(1);
   });
 });
