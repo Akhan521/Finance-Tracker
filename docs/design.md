@@ -220,10 +220,11 @@ that "last 4" is exactly four digits.
   cards when a first payment is below the minimum.
 
 **Amounts (D10, D21).**
-- The pay sheet pre-fills the usual amount.
-- If the typed amount differs, a row "Use $X from now on" appears with a
-  switch, off by default. On updates the bill's usual amount for future
-  entries.
+- The pay sheet pre-fills this month's own amount: the bill's usual amount,
+  unless the usual amount changed after this month was set up.
+- Once an amount is typed that differs from the usual, a row "Use $X from now
+  on" appears with a switch, off by default. On updates the bill's usual
+  amount for future entries.
 - Past payments are never rewritten. The usual amount can also be edited
   directly.
 

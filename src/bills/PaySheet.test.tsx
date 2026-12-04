@@ -85,6 +85,45 @@ describe('PaySheet', () => {
     expect(screen.queryByText('Overdue')).toBeNull();
   });
 
+  describe('an entry whose own amount differs from the bill usual amount', () => {
+    const changed = { ...base, expectedCents: 8600, targetCents: 8600, usualCents: 9500 };
+
+    test('pre-fills the month\'s own amount, shows "usually", no switch, and pays it without touching the bill', async () => {
+      m.entry = changed;
+      wrap();
+      expect(amount().value).toBe('$86');
+      expect(screen.getByText('usually $95')).toBeTruthy();
+      expect(screen.queryByRole('switch')).toBeNull();
+      expect(screen.queryByText(/from now on/)).toBeNull();
+      await userEvent.setup().click(markPaid());
+      await waitFor(() => expect(m.addPayment).toHaveBeenCalledTimes(1));
+      expect(m.addPayment).toHaveBeenCalledWith({ entryId: 'e1', amountCents: 8600, paidOn: '2026-10-04' });
+      expect(m.updateBill).not.toHaveBeenCalled();
+    });
+
+    test('typing a different amount shows the switch; on updates the usual amount first, then pays', async () => {
+      m.entry = changed;
+      wrap();
+      await type(amount(), '90');
+      const sw = screen.getByRole('switch', { name: 'Use $90 from now on' });
+      expect(sw.getAttribute('aria-checked')).toBe('false');
+      await userEvent.setup().click(sw);
+      await userEvent.setup().click(markPaid());
+      await waitFor(() => expect(m.addPayment).toHaveBeenCalledTimes(1));
+      expect(m.updateBill).toHaveBeenCalledWith({ billId: 'b1', patch: { usual_cents: 9000 } });
+      expect(m.addPayment).toHaveBeenCalledWith({ entryId: 'e1', amountCents: 9000, paidOn: '2026-10-04' });
+      expect(m.calls).toEqual(['update', 'add']);
+    });
+  });
+
+  test('a steady entry (own amount equals usual) pre-fills the usual amount with no "usually" line or switch', () => {
+    m.entry = { ...base, expectedCents: 9500, targetCents: 9500, usualCents: 9500 };
+    wrap();
+    expect(amount().value).toBe('$95');
+    expect(screen.queryByText(/usually/)).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+
   test('shows the Overdue pill for overdue entries', () => {
     m.entry = { ...base, status: 'overdue' };
     wrap();

@@ -57,3 +57,8 @@ Tap a day on the calendar, then the bill, and a sheet slides up.
 
 **Navigation (Claude's call).** "+" (new bill) and a small gear (settings) sit
 on the home screen.
+
+**Update (2026-12-03).** The pay sheet pre-fills each month's own amount, not
+the bill's current usual amount, so it always matches what the calendar and
+totals show; the "usually $X" line still appears when they differ, and the
+"Use $X from now on" switch appears only once an amount is typed.

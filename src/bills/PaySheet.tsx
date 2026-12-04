@@ -64,16 +64,17 @@ function PayForm({ userId, entry, onClose }: { userId: string; entry: EntryDetai
   const today = todayIn(zone);
 
   const navigate = useNavigate();
-  const hasMinimum = entry.isCreditCard && entry.minimumCents !== null;
   // Already paid (or part paid): offer the remainder, blank when nothing is left,
-  // so a second tap can't quietly double the payment.
+  // so a second tap can't quietly double the payment. Otherwise offer this
+  // entry's own amount (what the calendar and totals use), which can differ
+  // from the bill's current usual amount.
   const remainder = entry.targetCents - entry.paidCents;
   const initialAmount =
     entry.paidCents > 0
       ? remainder > 0
         ? formatCents(remainder)
         : ''
-      : formatCents(hasMinimum ? entry.targetCents : entry.usualCents);
+      : formatCents(entry.targetCents);
   const [amountText, setAmountText] = useState(initialAmount);
   const [amountTouched, setAmountTouched] = useState(false);
   // Until the person picks a date it follows today, which can change once the
@@ -114,6 +115,8 @@ function PayForm({ userId, entry, onClose }: { userId: string; entry: EntryDetai
   const showUsual = cents !== null && cents !== entry.usualCents &&
     !(entry.isCreditCard && min.cents !== null) &&
     (entry.paidCents === 0 || amountTouched);
+  // The "from now on" switch is only offered once an amount has been typed.
+  const showSwitch = showUsual && amountTouched;
 
   // "Minimum covered" means the payments already recorded reach the minimum
   // (the same rule as the entry's paid status). The amount still being typed
@@ -151,7 +154,7 @@ function PayForm({ userId, entry, onClose }: { userId: string; entry: EntryDetai
     void run(async () => {
       // The usual amount goes first: if it fails, nothing else is recorded.
       let usualSaved = false;
-      if (showUsual && useFromNowOn) {
+      if (showSwitch && useFromNowOn) {
         await updateBill.mutateAsync({ billId: entry.billId, patch: { usual_cents: cents } });
         usualSaved = true;
       }
@@ -266,7 +269,7 @@ function PayForm({ userId, entry, onClose }: { userId: string; entry: EntryDetai
           <span>Paid on</span>
           <input type="date" className="pay-date" value={paidOn} max={today} onChange={(e) => setPickedOn(e.target.value)} />
         </label>
-        {showUsual && cents !== null && (
+        {showSwitch && cents !== null && (
           <div className="row">
             <span>Use {formatCents(cents)} from now on</span>
             <Switch
