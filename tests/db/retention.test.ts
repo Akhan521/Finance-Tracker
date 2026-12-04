@@ -45,15 +45,31 @@ async function archiveAt(billId: string, months: number): Promise<void> {
 
 type Setup = { owner: TestUser; h: string };
 
-/** A user with a household; null means "never delete". */
-async function setup(hMonths: number | null, pMonths: number | null): Promise<Setup> {
+/** Days ago each scope's heads-up was sent; null means never sent. */
+type HeadsUp = { h: number | null; p: number | null };
+const SENT_LONG_AGO: HeadsUp = { h: 31, p: 31 };
+
+/**
+ * A user with a household; a null window means "never delete". Deletion is
+ * gated on the heads-up, so by default both scopes had theirs 31 days ago.
+ * It is set directly as postgres, after the windows (changing a window
+ * clears it).
+ */
+async function setup(hMonths: number | null, pMonths: number | null, sent: HeadsUp = SENT_LONG_AGO): Promise<Setup> {
   const owner = await newUser();
   owners.push(owner.id);
   const h = await newHousehold(owner);
   households.push(h);
   await sql`update public.households set retention_months = ${hMonths} where id = ${h}`;
   await sql`update public.profiles set retention_months = ${pMonths} where id = ${owner.id}`;
+  await setHeadsUp(h, owner.id, sent);
   return { owner, h };
+}
+
+async function setHeadsUp(h: string, ownerId: string, sent: HeadsUp): Promise<void> {
+  const ago = (d: number | null) => (d === null ? null : sql`now() - make_interval(days => ${d})`);
+  await sql`update public.households set heads_up_sent_at = ${ago(sent.h)} where id = ${h}`;
+  await sql`update public.profiles set heads_up_sent_at = ${ago(sent.p)} where id = ${ownerId}`;
 }
 
 /** A bill whose schedule never makes entries near today: tests store exactly what they want. */
@@ -207,6 +223,139 @@ describe('entry retention', () => {
     expect(await entryExists(hPast)).toBe(false);
     expect(await entryExists(pEdge)).toBe(true);
     expect(await entryExists(pPast)).toBe(false);
+  });
+});
+
+describe('the heads-up gate', () => {
+  /** One old entry and one old history row in each scope, plus an old archived bill in each. */
+  async function seed(s: Setup) {
+    const hb = await bill(s, 'household');
+    const pb = await bill(s, 'personal');
+    const hArch = await bill(s, 'household');
+    const pArch = await bill(s, 'personal');
+    await archiveAt(hArch, 40);
+    await archiveAt(pArch, 40);
+    return {
+      hEntry: await entry(s, 'household', hb, 40),
+      pEntry: await entry(s, 'personal', pb, 40),
+      hHist: await history(s, 'household', 40),
+      pHist: await history(s, 'personal', 40),
+      hArch,
+      pArch,
+    };
+  }
+  type Seeded = Awaited<ReturnType<typeof seed>>;
+  const expectAll = async (r: Seeded, scope: 'household' | 'personal', kept: boolean) => {
+    const k = scope === 'household' ? ['hEntry', 'hHist', 'hArch'] : ['pEntry', 'pHist', 'pArch'];
+    expect(await entryExists(r[k[0] as 'hEntry'])).toBe(kept);
+    expect(await historyExists(r[k[1] as 'hHist'])).toBe(kept);
+    expect(await billExists(r[k[2] as 'hArch'])).toBe(kept);
+  };
+
+  test('past-window data is kept when no heads-up was ever sent', async () => {
+    const s = await setup(36, 36, { h: null, p: null });
+    const r = await seed(s);
+    await run();
+    await expectAll(r, 'household', true);
+    await expectAll(r, 'personal', true);
+  });
+
+  test('kept 29 days after the heads-up, deleted 31 days after', async () => {
+    const early = await setup(36, 36, { h: 29, p: 29 });
+    const e = await seed(early);
+    const late = await setup(36, 36, { h: 31, p: 31 });
+    const l = await seed(late);
+    await run();
+    await expectAll(e, 'household', true);
+    await expectAll(e, 'personal', true);
+    await expectAll(l, 'household', false);
+    await expectAll(l, 'personal', false);
+  });
+
+  test('a heads-up exactly 30 days old (one transaction, one now()) is not yet enough: data is kept', async () => {
+    const s = await setup(36, 36, { h: null, p: null });
+    const r = await seed(s);
+    // now() is fixed per transaction, so the stamp is exactly now() - 30 days
+    // when run_maintenance compares it. Strictly older is required, so a
+    // "<=" would delete here.
+    await sql.begin(async (tx) => {
+      await tx`update public.households set heads_up_sent_at = now() - interval '30 days' where id = ${s.h}`;
+      await tx`update public.profiles set heads_up_sent_at = now() - interval '30 days' where id = ${s.owner.id}`;
+      await tx`select public.run_maintenance()`;
+    });
+    await expectAll(r, 'household', true);
+    await expectAll(r, 'personal', true);
+  });
+
+  test('a household with an old heads-up loses its data while a person without one keeps theirs', async () => {
+    const s = await setup(36, 36, { h: 31, p: null });
+    const r = await seed(s);
+    await run();
+    await expectAll(r, 'household', false);
+    await expectAll(r, 'personal', true);
+  });
+
+  test('a person with an old heads-up loses their data while a household without one keeps its own', async () => {
+    const s = await setup(36, 36, { h: null, p: 31 });
+    const r = await seed(s);
+    await run();
+    await expectAll(r, 'household', true);
+    await expectAll(r, 'personal', false);
+  });
+
+  test('another scope heads-up does not unlock this one (household stamp only, personal 29 days)', async () => {
+    const s = await setup(36, 36, { h: 90, p: 29 });
+    const r = await seed(s);
+    await run();
+    await expectAll(r, 'household', false);
+    await expectAll(r, 'personal', true);
+  });
+
+  test('changing the window clears the heads-up and pauses deletion', async () => {
+    const s = await setup(36, 36);
+    const r = await seed(s);
+    await sql`update public.households set retention_months = 24 where id = ${s.h}`;
+    await sql`update public.profiles set retention_months = 24 where id = ${s.owner.id}`;
+    await run();
+    await expectAll(r, 'household', true);
+    await expectAll(r, 'personal', true);
+  });
+
+  test('sessions, invites and job_runs are cleaned with no heads-up at all', async () => {
+    const s = await setup(36, 36, { h: null, p: null });
+    const sess = randomUUID();
+    sessionIds.push(sess);
+    await sql`
+      insert into auth.sessions (id, user_id, created_at, updated_at)
+      values (${sess}, ${s.owner.id}, now() - interval '40 days', now())`;
+    const marker = `gate-${randomUUID()}`;
+    await sql`
+      insert into public.job_runs (job, started_at, finished_at, ok, detail)
+      values ('reminders', now() - interval '100 days', now() - interval '100 days', true, ${marker})`;
+    const invite = await s.owner.client
+      .from('invites')
+      .insert({ household_id: s.h, email: `${randomUUID()}@test.local` })
+      .select('id')
+      .single();
+    expect(invite.error).toBeNull();
+    await sql`alter table public.invites disable trigger invites_before_update`;
+    try {
+      await sql`update public.invites set expires_at = now() - interval '40 days' where id = ${invite.data!.id}`;
+    } finally {
+      await sql`alter table public.invites enable trigger invites_before_update`;
+    }
+    await run();
+    expect((await sql`select 1 from auth.sessions where id = ${sess}`).length).toBe(0);
+    expect((await sql`select 1 from public.job_runs where detail = ${marker}`).length).toBe(0);
+    expect((await sql`select 1 from public.invites where id = ${invite.data!.id}`).length).toBe(0);
+  });
+
+  test('the step counts in the job record only count gated deletions', async () => {
+    const s = await setup(36, 36, { h: null, p: null });
+    await seed(s);
+    await run();
+    const r = await latestRun();
+    expect(r.detail).toMatch(/ entries=0 history=0 bills=0 /);
   });
 });
 

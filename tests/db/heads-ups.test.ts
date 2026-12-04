@@ -90,6 +90,26 @@ async function entry(
   return ymd(e!.due_date as string | Date);
 }
 
+/** Store a history row `months` months and `days` days before now. */
+async function hist(
+  scope: { household?: string; owner?: string },
+  months: number,
+  days = 0,
+): Promise<Date> {
+  const [r] = await sql`
+    insert into public.history (household_id, owner_id, kind, created_at)
+    values (${scope.household ?? null}, ${scope.owner ?? null}, 'bill_changed',
+            now() - make_interval(months => ${months}, days => ${days}))
+    returning created_at`;
+  return r!.created_at as Date;
+}
+
+/** The scope-time-zone calendar date of an instant, as the claim computes it. */
+async function localDate(at: Date, zone: string): Promise<string> {
+  const [r] = await sql`select ((${at.toISOString()}::timestamptz) at time zone ${zone})::date as d`;
+  return ymd(r!.d as string | Date);
+}
+
 const monthOf = (d: string) => `${d.slice(0, 7)}-01`;
 const sentAt = async (table: 'households' | 'profiles', id: string) => {
   const [r] = await sql`select heads_up_sent_at as t from ${sql('public.' + table)} where id = ${id}`;
@@ -236,6 +256,124 @@ describe('claim_heads_ups: personal scope', () => {
     expect(forPersonal(rows, s.owner)).toEqual([]);
     expect(forPersonal(rows, s.member)).toEqual([]);
     expect(forHousehold(rows, s.h)).toHaveLength(2);
+  });
+});
+
+describe('claim_heads_ups: history counts', () => {
+  test('a household with only history inside the band is claimed, with removal_month from that row', async () => {
+    const s = await setup();
+    const at = await hist({ household: s.h }, 35, 14);
+    const rows = forHousehold(await claim(), s.h);
+    expect(rows.map((r) => r.profile_id).sort()).toEqual([s.owner.id, s.owner2.id].sort());
+    const d = await localDate(at, 'UTC');
+    for (const r of rows) expect(ymd(r.removal_month)).toBe(monthOf(d));
+    expect(await sentAt('households', s.h)).not.toBeNull();
+  });
+
+  test('a person with only history inside the band is claimed, with removal_month from that row', async () => {
+    const s = await setup();
+    const at = await hist({ owner: s.member.id }, 36);
+    const mine = forPersonal(await claim(), s.member);
+    expect(mine).toHaveLength(1);
+    expect(ymd(mine[0]!.removal_month)).toBe(monthOf(await localDate(at, 'UTC')));
+  });
+
+  test('history outside the band (34 months old) does not qualify', async () => {
+    const s = await setup();
+    await hist({ household: s.h }, 34);
+    await hist({ owner: s.member.id }, 34);
+    const rows = await claim();
+    expect(forHousehold(rows, s.h)).toEqual([]);
+    expect(forPersonal(rows, s.member)).toEqual([]);
+    expect(await sentAt('households', s.h)).toBeNull();
+    expect(await sentAt('profiles', s.member.id)).toBeNull();
+  });
+
+  test('removal_month is the oldest of entries and history (history older)', async () => {
+    const s = await setup();
+    const b = await bill(s.owner, 'household', s.h);
+    await entry({ household: s.h }, b, 35, 10);
+    const at = await hist({ household: s.h }, 40);
+    const rows = forHousehold(await claim(), s.h);
+    expect(rows).toHaveLength(2);
+    expect(ymd(rows[0]!.removal_month)).toBe(monthOf(await localDate(at, 'UTC')));
+  });
+
+  test('removal_month is the oldest of entries and history (entry older)', async () => {
+    const s = await setup();
+    const b = await bill(s.owner, 'household', s.h);
+    const due = await entry({ household: s.h }, b, 41);
+    await hist({ household: s.h }, 35, 10);
+    const rows = forHousehold(await claim(), s.h);
+    expect(rows).toHaveLength(2);
+    expect(ymd(rows[0]!.removal_month)).toBe(monthOf(due));
+  });
+
+  test('personal removal_month mixes entries and history too', async () => {
+    const s = await setup();
+    const b = await bill(s.member, 'personal');
+    await entry({ owner: s.member.id }, b, 35, 10);
+    const at = await hist({ owner: s.member.id }, 42);
+    const mine = forPersonal(await claim(), s.member);
+    expect(ymd(mine[0]!.removal_month)).toBe(monthOf(await localDate(at, 'UTC')));
+  });
+
+  test('history dates use the scope time zone (household zone, and the profile zone for personal)', async () => {
+    const s = await setup();
+    await sql`update public.households set time_zone = 'Pacific/Kiritimati' where id = ${s.h}`;
+    await sql`update public.profiles set time_zone = 'Pacific/Pago_Pago' where id = ${s.member.id}`;
+    // About 40 months back, around a UTC month start. The household instant is
+    // 5 minutes BEFORE it: Kiritimati (+14) is already in month M while UTC is
+    // still in M-1, so a household branch using UTC would give M-1. The personal
+    // instant is 5 minutes AFTER it: UTC is in M but Pago Pago (-11) is in M-1.
+    const [anchor] = await sql`select date_trunc('month', now() - interval '40 months') as t`;
+    const start = anchor!.t as Date;
+    const hAt = new Date(start.getTime() - 5 * 60_000);
+    const pAt = new Date(start.getTime() + 5 * 60_000);
+    await sql`
+      insert into public.history (household_id, kind, created_at) values (${s.h}, 'bill_changed', ${hAt})`;
+    await sql`
+      insert into public.history (owner_id, kind, created_at) values (${s.member.id}, 'bill_changed', ${pAt})`;
+    const rows = await claim();
+    const h = forHousehold(rows, s.h)[0]!;
+    const p = forPersonal(rows, s.member)[0]!;
+    const hMonth = monthOf(await localDate(hAt, 'Pacific/Kiritimati'));
+    const pMonth = monthOf(await localDate(pAt, 'Pacific/Pago_Pago'));
+    expect(ymd(h.removal_month)).toBe(hMonth);
+    expect(ymd(p.removal_month)).toBe(pMonth);
+    // The zone matters: UTC would have given a different month for each.
+    expect(hMonth).not.toBe(monthOf(await localDate(hAt, 'UTC')));
+    expect(pMonth).not.toBe(monthOf(await localDate(pAt, 'UTC')));
+  });
+
+  test('a scope with neither old entries nor old history gets nothing', async () => {
+    const s = await setup();
+    const b = await bill(s.owner, 'household', s.h);
+    await entry({ household: s.h }, b, 1);
+    await hist({ household: s.h }, 1);
+    const rows = await claim();
+    expect(forHousehold(rows, s.h)).toEqual([]);
+    expect(forPersonal(rows, s.member)).toEqual([]);
+  });
+
+  test('personal history never qualifies the household, and household history never the person', async () => {
+    const s = await setup();
+    await hist({ owner: s.owner.id }, 40);
+    const rows = await claim();
+    expect(forHousehold(rows, s.h)).toEqual([]);
+    expect(forPersonal(rows, s.owner)).toHaveLength(1);
+    const s2 = await setup();
+    await hist({ household: s2.h }, 40);
+    const rows2 = await claim();
+    expect(forHousehold(rows2, s2.h)).toHaveLength(2);
+    expect(forPersonal(rows2, s2.owner)).toEqual([]);
+  });
+
+  test('a null window never claims on history either', async () => {
+    const s = await setup();
+    await sql`update public.households set retention_months = null where id = ${s.h}`;
+    await hist({ household: s.h }, 80);
+    expect(forHousehold(await claim(), s.h)).toEqual([]);
   });
 });
 
