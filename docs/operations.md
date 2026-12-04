@@ -109,6 +109,19 @@ of these by hand in the dashboard (verified 2026-11-05 unless noted).
 - [x] Cron job `reminders-daily` exists and is active
   (`select jobname, schedule, active from cron.job;`).
 
+**Database → nightly upkeep and retention** (see "Nightly upkeep and
+retention"; verified 2026-12-03)
+- [x] Migrations `maintenance`, `heads_ups` and `heads_up_gate` applied.
+- [x] Cron job `maintenance-daily` exists, runs `15 9 * * *` as `postgres`,
+  is active, and its command is only `select public.run_maintenance()`.
+- [x] `run_maintenance` can't be run by any API role; `claim_heads_ups` and
+  `release_heads_up` only by `service_role` (explicit grant).
+- [x] Triggers `bills_archived_at_guard`, `households_reset_heads_up` and
+  `profiles_reset_heads_up` exist and are enabled.
+- [x] `postgres` bypasses RLS (`select rolbypassrls from pg_roles where
+  rolname = 'postgres';` is `true`); otherwise the session cleanup would
+  silently delete nothing, because `auth.sessions` has RLS on.
+
 **The approved list.** Emails that may sign up without an invite live in
 `public.approved_emails`. Manage them in the SQL editor, always lowercase:
 `insert into public.approved_emails (email) values ('<email>');`. No client
@@ -306,6 +319,60 @@ refused:
 away. `health_check` already reports it (`last_reminders_ok_at`), and Task 23
 makes the watchdog fail on it. A run cut off mid-send can lose that day's
 reminders but never duplicates them.
+
+## Nightly upkeep and retention
+
+**What runs.** The pg_cron job `maintenance-daily` runs `public.run_maintenance()`
+every day at 09:15 UTC (1:15 a.m. PST, 2:15 a.m. PDT). It calls SQL only, with no
+URL or secret, so it lives in a migration and needs no setup by hand. Each step
+runs on its own; a failing step doesn't stop the others and marks the run not
+ok. In order:
+1. Extend every live bill's entries to 12 months ahead.
+2. Delete entries (their payments and reminder claims go with them) past the
+   window.
+3. Delete change history past the window.
+4. Delete archived bills past the window that have no entries and no history
+   left.
+5. Delete sign-in sessions older than 30 days (D23); their refresh tokens go
+   with them, so a device signs out within about an hour of the next run.
+6. Delete invites that ended more than 30 days ago, and `job_runs` rows older
+   than 90 days.
+7. Record the run in `public.job_runs` (job `maintenance`): counts and failed
+   step names only, e.g. `extended=ok entries=0 history=0 bills=0 sessions=0
+   invites=0 job_runs=0 failed=none`.
+
+**The windows (D12).** Household data uses the household's "Keep history for"
+(owners change it on the Household screen); personal data uses the person's own
+(Settings). "Never" deletes nothing. The shortest window is 1 year.
+
+**The 30-day heads-up gate.** Steps 2 to 4 delete a household's or person's old
+data only once their heads-up went out more than 30 days ago. The heads-up is
+emailed by the `daily` function after reminders, about a month before data first
+passes the window: to the household's owners for household data, to the person
+for personal data. Changing a window resets the heads-up, so deletion pauses
+until a new heads-up is 30 days old. A failed email is retried the next day.
+
+**Check it.**
+- `select jobname, schedule, active from cron.job;`
+- Recent runs: `select started_at, ok, detail from public.job_runs where job =
+  'maintenance' order by id desc limit 5;` and `cron.job_run_details` for the
+  scheduler's view.
+- Who has had a heads-up: `select count(*) from public.households where
+  heads_up_sent_at is not null;` (the same for `public.profiles`).
+
+**Run it by hand** (only if a nightly run failed and the cause is fixed):
+`select public.run_maintenance();` in the SQL editor. It can delete data that
+is past its window and gated, exactly as the nightly run would.
+
+**Accepted risks.**
+- A lost heads-up: if a heads-up email fails and giving the claim back also
+  fails, or the function stops between claiming and sending, that data is
+  deleted 30 days later without the email. The run is recorded as failed.
+- A co-owner may get a second copy of a heads-up when another owner's email
+  fails.
+- An owner can change the household window back and forth to re-send heads-ups
+  to co-owners (a nuisance, no data exposed).
+- The heads-up says "Bills and payments" even when only change history is old.
 
 ## Deploy
 
