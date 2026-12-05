@@ -1,6 +1,6 @@
 # Project Snapshot
 
-**Last updated:** 2026-12-04 (end of sessions 23 and 24: Task 22 LIVE with the 30-day heads-up gate, first runs verified; pay sheet fix; Task 23 next)
+**Last updated:** 2026-12-04 (end of session 24: Task 23 health watchdog ON and break-tested; Task 24 backup accounts and keys set up; the backup build is next)
 
 Paste this whole file into a new session to pick up where we left off. The
 full reasoning behind each decision is in its own file under
@@ -17,7 +17,7 @@ are.
 > I'm building a household bill/finance tracker in this repo
 > (`~/Developer/finance-tracker`). Brainstorming is done, the design is
 > **approved** (`docs/design.md`), and the implementation plan is written
-> (`docs/plan.md`). Phase 2 is complete and live; Phase 3 (the app) is complete and the app is live (Tasks 10 to 20; D35 moved hosting to Cloudflare Workers static assets). Phase 4 is under way: Tasks 21 (daily reminders) and 22 (retention and nightly upkeep) are live. Read `docs/SNAPSHOT.md`,
+> (`docs/plan.md`). Phase 2 is complete and live; Phase 3 (the app) is complete and the app is live (Tasks 10 to 20; D35 moved hosting to Cloudflare Workers static assets). Phase 4 is under way: Tasks 21 (daily reminders), 22 (retention and nightly upkeep) and 23 (health watchdog) are live; Task 24 (backups) has its accounts set up. Read `docs/SNAPSHOT.md`,
 > `docs/design.md`, and `docs/plan.md`, then continue from "Next step"
 > below. Record any new decision (with trade-offs and why) as a new file
 > `docs/decisions/NNN-short-slug.md`, add it to the table in this snapshot,
@@ -58,7 +58,9 @@ not money. Core needs:
   **Phase 4 has started:** Task 21 (daily reminder emails, D36) is live and
   verified end to end. Task 22 (retention, heads-ups, session cap, nightly
   upkeep) is live too, with a 30-day heads-up gate before any deletion;
-  its first nightly and morning runs were verified. V4's
+  its first nightly and morning runs were verified. Task 23 (the health
+  watchdog) is on. Task 24 (weekly encrypted backups) has its Backblaze
+  account and keys set up; the build is next. V4's
   iPhone half (PWA,
   deploy, home-screen check) waits until Aamir has his iPhone. Brainstorming followed the superpowers process: questions →
   playback → written design → reviewer check → approval → plan.
@@ -725,6 +727,27 @@ not money. Core needs:
     users at Aamir's next app deploy.
   - **678 unit tests and 332 db tests pass.** Three commits plus this
     snapshot.
+- **Session 24, later (2026-12-04):**
+  - **Task 23 done, the watchdog is on:** the daily health check now fails,
+    and GitHub emails Aamir, when reminders or upkeep haven't succeeded in
+    26 hours or anything failed in the last 24. Break test: Aamir set a
+    wrong token, the run went red, the failure email arrived in about a
+    minute; the real token is back and the check is green.
+  - **Task 24 decided and set up:** Supabase's docs confirm the free plan
+    has no backups of its own, so the weekly encrypted backup stays.
+    Backblaze B2 checked again on official pages: 10 GB always free, no
+    card. Aamir created the account (2FA) and a private bucket with
+    Backblaze encryption, **Object Lock** (backups can't be deleted or
+    changed for 56 days, Governance mode) and a lifecycle rule (hide at 57
+    days, delete a day later).
+  - **The dashboard's "Write Only" key was far too powerful** (it could
+    bypass the lock and delete files), so it was deleted; a narrow key made
+    with Backblaze's command-line tool can only upload and list
+    (`listBuckets, listFiles, writeFiles`).
+  - **The encryption key is post-quantum** (`age1pq1…`): the workflow will
+    install a recent, checksum-verified `age`. The private key exists only
+    in Apple Passwords and on paper.
+  - Two commits this session plus this snapshot.
 - **Mockups:** stored locally in `.superpowers/brainstorm/` (git-ignored, not
   pushed). The final picks are `minimal-v1.html` (layout), `pastel-v1.html`
   (theme, calendar, and donut A), and `screens-v1.html` + `screens-v2.html`
@@ -1182,6 +1205,14 @@ and the invite details.
 - **GitHub runs the daily health check late** (up to 6 or 7 hours on
   recent days); the 26-hour window absorbs it.
 
+**New calls from session 24, later (not yet reviewed by Aamir, except where noted):**
+- **Backups stay, on Backblaze B2** (Aamir, after checking cost and
+  alternatives): R2 needs a subscription checkout, others are trials.
+- **Object Lock instead of relying on a "no delete" key** (amends D26): a
+  write permission alone can hide files through the S3 interface.
+- **The backup key is made with the command-line tool,** because the
+  dashboard's presets add powers the backup must not have.
+
 Any new calls go in a fresh list here.
 
 ## Ruled out (and why)
@@ -1216,13 +1247,15 @@ None. Everything needed to plan the build is decided.
 
 ## Next step
 
-1. **Task 23: turn the health watchdog on.** Flip `WATCHDOG_ENFORCE` to
-   `'true'`, update `operations.md`, then a break test with Aamir (he sets
-   a wrong `HEALTH_TOKEN`, the check goes red and GitHub's failure email
-   arrives, he restores the real token) and a check that failed-workflow
-   emails reach him. Then Task 24 (encrypted weekly backups, needs Aamir's
-   Backblaze account). Every future app deploy: Aamir runs `npm run deploy
-   -- --check` then `npm run deploy` in his own Terminal.
+1. **Task 24: build the weekly encrypted backup.** The accounts and keys are
+   ready. Build: a read-only `backup_reader` role (migration), the
+   `backup.yml` workflow (PostgreSQL 17 client, a pinned recent `age`,
+   upload to the locked bucket, check it landed), restore steps in
+   `operations.md`, and a D26 update note. Then go live with Aamir's
+   go-ahead at each step (he sets the role password and the GitHub
+   secrets), run the first backup, and test a restore into the local app.
+   Every future app deploy: Aamir runs `npm run deploy -- --check` then
+   `npm run deploy` in his own Terminal.
 2. **Watch the daily health Action.** A failure email from GitHub means
    look right away.
 3. **V4: the iPhone install check,** whenever Aamir has his iPhone and a
