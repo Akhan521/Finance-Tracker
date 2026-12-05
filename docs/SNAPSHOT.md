@@ -1,6 +1,6 @@
 # Project Snapshot
 
-**Last updated:** 2026-12-02 (session 22, second day: Task 22 fully built and security-reviewed, not live yet; Agentation dev toolbar committed)
+**Last updated:** 2026-12-04 (end of sessions 23 and 24: Task 22 LIVE with the 30-day heads-up gate, first runs verified; pay sheet fix; Task 23 next)
 
 Paste this whole file into a new session to pick up where we left off. The
 full reasoning behind each decision is in its own file under
@@ -17,7 +17,7 @@ are.
 > I'm building a household bill/finance tracker in this repo
 > (`~/Developer/finance-tracker`). Brainstorming is done, the design is
 > **approved** (`docs/design.md`), and the implementation plan is written
-> (`docs/plan.md`). Phase 2 is complete and live; Phase 3 (the app) is complete and the app is live (Tasks 10 to 20; D35 moved hosting to Cloudflare Workers static assets). Phase 4 has started: Task 21 (daily reminders) is live; Task 22 (retention) is built and reviewed, not live yet. Read `docs/SNAPSHOT.md`,
+> (`docs/plan.md`). Phase 2 is complete and live; Phase 3 (the app) is complete and the app is live (Tasks 10 to 20; D35 moved hosting to Cloudflare Workers static assets). Phase 4 is under way: Tasks 21 (daily reminders) and 22 (retention and nightly upkeep) are live. Read `docs/SNAPSHOT.md`,
 > `docs/design.md`, and `docs/plan.md`, then continue from "Next step"
 > below. Record any new decision (with trade-offs and why) as a new file
 > `docs/decisions/NNN-short-slug.md`, add it to the table in this snapshot,
@@ -57,7 +57,8 @@ not money. Core needs:
   delete household), 19 (delete account) and 20 (deployed live, D35).
   **Phase 4 has started:** Task 21 (daily reminder emails, D36) is live and
   verified end to end. Task 22 (retention, heads-ups, session cap, nightly
-  upkeep) is built, committed and security-reviewed (GO), not yet live. V4's
+  upkeep) is live too, with a 30-day heads-up gate before any deletion;
+  its first nightly and morning runs were verified. V4's
   iPhone half (PWA,
   deploy, home-screen check) waits until Aamir has his iPhone. Brainstorming followed the superpowers process: questions →
   playback → written design → reviewer check → approval → plan.
@@ -698,6 +699,32 @@ not money. Core needs:
     gate next session, before going live.
   - **675 unit tests and 313 db tests pass.** Three commits plus this
     snapshot; no live changes today (Aamir's call).
+- **Sessions 23 and 24 (2026-12-03 and 12-04):**
+  - **The 30-day heads-up gate:** the nightly cleanup deletes a household's
+    or person's old bills, payments and history only once their heads-up
+    went out more than 30 days ago (nothing is deleted before a heads-up);
+    changing a window resets it, so deletion pauses for a new 30 days.
+    Heads-ups now also count old history, so nothing waits forever. Review
+    approved it after tightening the boundary and time zone tests.
+  - **Task 22 went live,** with Aamir's go-ahead for each live step: dry run
+    (exactly the three migrations), `db push`, checks on live (the nightly
+    job, owners, permissions: only the server key can claim or release
+    heads-ups, triggers, `postgres` bypasses RLS so the session cleanup
+    works, no heads-up flags), then the `daily` redeploy and outside checks
+    (all refused without the secret or with the public key).
+  - **First runs verified:** the 1:15 a.m. cleanup ran ok (`failed=none`,
+    nothing to remove yet) and the 8 a.m. run sent reminders and heads-ups
+    ok with no claim errors; the daily health check reported `ok: true`.
+  - **`docs/operations.md`** has a "Nightly upkeep and retention" section
+    and checklist, including the accepted risks.
+  - **Pay sheet fix:** it now pre-fills each month's own amount (what the
+    calendar and totals use), not the bill's current usual amount; the
+    "usually $X" line stays, and the "from now on" switch appears only once
+    an amount is typed. Design and D21 updated.
+  - **Not on the live site yet:** the tap-target and pay sheet fixes reach
+    users at Aamir's next app deploy.
+  - **678 unit tests and 332 db tests pass.** Three commits plus this
+    snapshot.
 - **Mockups:** stored locally in `.superpowers/brainstorm/` (git-ignored, not
   pushed). The final picks are `minimal-v1.html` (layout), `pastel-v1.html`
   (theme, calendar, and donut A), and `screens-v1.html` + `screens-v2.html`
@@ -1137,13 +1164,23 @@ and the invite details.
   may rarely get a second copy. The month named is the month that goes
   first.
 - **Agentation:** committed with a dev-only import (done 2026-12-02).
-- **Next: a 30-day heads-up gate** (Aamir, 2026-12-02): delete a scope's
-  old data only once its heads-up went out 30 or more days ago.
+- **The 30-day heads-up gate** (Aamir, 2026-12-02): built and live.
 - **Deferred:** 9 `npm audit` findings in build and deploy tools (none
   ship to the browser; npm's automatic fix would downgrade Wrangler, so
   it waits for a separate dependency review).
 - **Polish:** the Home top-bar buttons now have 44 px tap targets; other
   small targets remain on the list.
+
+**New calls from sessions 23 and 24 (not yet reviewed by Aamir, except where noted):**
+- **Lost heads-up, accepted:** if a heads-up email fails and giving the
+  claim back also fails, or the function stops between claiming and
+  sending, that data is deleted 30 days later without the email; the run
+  is recorded as failed. A history-only heads-up still says "Bills and
+  payments".
+- **Pay sheet amounts:** each month's own amount is pre-filled; the
+  "from now on" switch appears only after typing (a D21 update).
+- **GitHub runs the daily health check late** (up to 6 or 7 hours on
+  recent days); the 26-hour window absorbs it.
 
 Any new calls go in a fresh list here.
 
@@ -1179,15 +1216,13 @@ None. Everything needed to plan the build is decided.
 
 ## Next step
 
-1. **The 30-day heads-up gate, then the Task 22 rollout.** The gate: the
-   nightly cleanup deletes a scope's old data only once its heads-up went
-   out at least 30 days ago (heads-up eligibility also counts history).
-   Then go live in the security review's order: dry run, `db push
-   --linked`, checks on live, redeploy `daily`, verify the first 1:15 a.m.
-   and 8 a.m. runs, then an `operations.md` maintenance section. Then Task
-   23 (turn the health watchdog on), Task 24 (encrypted weekly backups,
-   needs Aamir's Backblaze account). Every future app deploy: Aamir runs
-   `npm run deploy -- --check` then `npm run deploy` in his own Terminal.
+1. **Task 23: turn the health watchdog on.** Flip `WATCHDOG_ENFORCE` to
+   `'true'`, update `operations.md`, then a break test with Aamir (he sets
+   a wrong `HEALTH_TOKEN`, the check goes red and GitHub's failure email
+   arrives, he restores the real token) and a check that failed-workflow
+   emails reach him. Then Task 24 (encrypted weekly backups, needs Aamir's
+   Backblaze account). Every future app deploy: Aamir runs `npm run deploy
+   -- --check` then `npm run deploy` in his own Terminal.
 2. **Watch the daily health Action.** A failure email from GitHub means
    look right away.
 3. **V4: the iPhone install check,** whenever Aamir has his iPhone and a
