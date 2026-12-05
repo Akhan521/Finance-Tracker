@@ -16,10 +16,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      # Task 23 flips this to 'true' once reminders exist (Tasks 21-23). While
-      # 'false', the job is only a keep-alive: it still fails on HTTP errors
-      # and on forbidden, but not on ok = false.
-      WATCHDOG_ENFORCE: 'false'
+      # The watchdog is on (Task 23): the job fails, and GitHub emails the
+      # owner, when health_check reports ok = false (no reminders or
+      # maintenance success within 26 hours, or a failed run in the last 24),
+      # as well as on HTTP errors and forbidden. Set to 'false' only to fall
+      # back to a plain keep-alive.
+      WATCHDOG_ENFORCE: 'true'
     steps:
       - name: Call health_check
         env:
@@ -56,7 +58,7 @@ jobs:
               exit 1
             fi
           else
-            echo "::notice::watchdog is off until reminders exist (Task 23 switches it on)"
+            echo "::notice::watchdog is off (WATCHDOG_ENFORCE is not 'true'): keep-alive only"
           fi
 
       # Against GitHub's 60-day inactivity rule (D27): re-enable this workflow

@@ -159,10 +159,24 @@ places that need it:
 (`workflow_dispatch`), or `gh workflow run daily-health.yml`. Green means the
 request succeeded and the token matched.
 
-**The watchdog is off until Task 23.** The workflow's `WATCHDOG_ENFORCE` is
-`'false'`: it keeps the project awake and fails on an HTTP error or a wrong
-token, but it does not fail when `ok` is false, because no reminder or
-maintenance runs exist yet. Task 23 flips it to `'true'`.
+**The watchdog is on** (Task 23, since 2026-12-04). The workflow's
+`WATCHDOG_ENFORCE` is `'true'`, so the run fails, and GitHub emails a failure
+notice, when any of these holds:
+- no successful `reminders` run in the last 26 hours,
+- no successful `maintenance` run in the last 26 hours,
+- any failed run in the last 24 hours,
+- an HTTP error, a timeout, or a wrong token.
+
+GitHub often starts scheduled runs late (by several hours on some days); the
+26-hour window absorbs that, so a late run is not a false alarm.
+
+**When it goes red.** The run prints only `ok`, the two last-success times and
+`failures_24h`. Check `public.job_runs` (`select job, started_at, ok, detail
+from public.job_runs order by id desc limit 10;`) and `cron.job_run_details`
+to see which job failed and which step, fix the cause, then re-run the job by
+hand ("Daily reminders" or "Nightly upkeep and retention") and the workflow.
+A failed run stays in the 24-hour count, so the check turns green again a day
+after the failure even once things are fixed.
 
 **Warnings.**
 - If GitHub emails that a workflow will be disabled, re-enable it by hand. A
@@ -316,8 +330,8 @@ refused:
   `http_post`) is used.
 
 **Alert note.** A day with no ok `reminders` row in `job_runs` means look right
-away. `health_check` already reports it (`last_reminders_ok_at`), and Task 23
-makes the watchdog fail on it. A run cut off mid-send can lose that day's
+away. `health_check` reports it (`last_reminders_ok_at`), and the watchdog
+fails on it. A run cut off mid-send can lose that day's
 reminders but never duplicates them.
 
 ## Nightly upkeep and retention
