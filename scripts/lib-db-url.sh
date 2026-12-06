@@ -4,7 +4,7 @@
 #
 # parse_db_url <url>
 #   0  ok: sets DB_HOST, DB_PORT, DB_USER, DB_NAME
-#   2  the URL carries a password (a ":" before the "@", or the placeholder)
+#   2  the URL carries a password part, or any Supabase "[YOUR-...]" placeholder
 #   3  anything else that is not postgresql://user@host:port/database
 
 parse_db_url() {
@@ -12,7 +12,7 @@ parse_db_url() {
   DB_HOST="" DB_PORT="" DB_USER="" DB_NAME=""
 
   case "$url" in
-    *'[YOUR-PASSWORD]'*) return 2 ;;
+    *'[YOUR-'*) return 2 ;;
   esac
 
   if [[ "$url" =~ ^postgres(ql)?://([^/]*)/ ]]; then

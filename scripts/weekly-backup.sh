@@ -32,6 +32,20 @@ esac
 
 KEYCHAIN_USER="${USER:-$(id -un)}"
 RECIPIENT_FILE="$HOME/.config/bills/age-recipient.txt"
+CA_FILE="$HOME/.config/bills/supabase-ca.crt"
+
+# Connection settings that do not depend on the URL are set first, before any
+# trap can run psql. A libpq service file would override the environment, so
+# drop it.
+unset PGSERVICE PGSERVICEFILE
+# verify-full against Supabase's own CA, so the script only talks to the real
+# pooler. SCRAM only, so the password is never sent in clear. Channel binding
+# is not offered by Supabase's pooler, so it is not required.
+export PGSSLMODE=verify-full
+export PGSSLROOTCERT="$CA_FILE"
+export PGREQUIREAUTH=scram-sha-256
+# A dead network must not hang the connection attempt forever.
+export PGCONNECT_TIMEOUT=30
 
 STEP=check
 TMPDIR_RUN=""
@@ -131,6 +145,12 @@ check_tools() {
   else
     echo "MISSING: age recipient file (~/.config/bills/age-recipient.txt)"; MISSING=1
   fi
+
+  if [ -s "$CA_FILE" ]; then
+    ok "Supabase CA certificate"
+  else
+    echo "MISSING: Supabase CA certificate (~/.config/bills/supabase-ca.crt)"; MISSING=1
+  fi
 }
 
 # ---- Step: check ----
@@ -157,10 +177,8 @@ elif [ "$rc" -ne 0 ]; then
   fail "check failed: the database URL must look like postgresql://user@host:port/database"
 fi
 export PGHOST="$DB_HOST" PGPORT="$DB_PORT" PGUSER="$DB_USER" PGDATABASE="$DB_NAME"
-export PGSSLMODE=require
-# A dead network must not hang the connection attempt forever. The password
-# and the b2 key are set per command below, so no other process inherits them.
-export PGCONNECT_TIMEOUT=30
+# The password and the b2 key are set per command below, so no other process
+# inherits them.
 
 if ! PGPASSWORD="$DB_PASSWORD" psql -v ON_ERROR_STOP=1 -q -At -c 'select 1' >/dev/null 2>&1; then
   if [ "$CHECK_ONLY" -eq 1 ]; then echo "MISSING: database connection"; fi

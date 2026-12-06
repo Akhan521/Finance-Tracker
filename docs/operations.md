@@ -471,13 +471,19 @@ daily health check fails, and GitHub emails, when no backup has succeeded in
 **One-time setup** (in Terminal.app on the Mac that will run it; each Keychain
 command prompts for the value, so nothing lands in shell history):
 1. `brew install postgresql@17 age b2-tools` (age must be 1.3 or newer).
-2. In Supabase, Connect, Session pooler: copy the connection URL **without the
-   password**, in the form `postgresql://postgres.<project-ref>@<pooler-host>:5432/postgres`
-   (delete the `:[YOUR-PASSWORD]` part the Connect box shows; the script
-   refuses a URL that contains a password).
-   Store it: `security add-generic-password -a "$USER" -s bills-backup-db-url -w`
-3. The database password (Project Settings, Database; reset it there if it is
-   not in Apple Passwords):
+2. In Supabase, Connect, the "Direct / Connection string" tile: Connection
+   Method "Session pooler", Type "URI" (not "Direct connection", which is IPv6
+   only on the free plan, and not "Transaction pooler"; never enable the paid
+   IPv4 add-on). Copy the URL **without the password**, in the form
+   `postgresql://postgres.<project-ref>@<pooler-host>:5432/postgres`. The box
+   shows `:[YOUR-DATABASE-PASSWORD]` in it; the script refuses a URL that
+   contains a password. The Keychain prompt hides input, so it cannot be edited
+   there. Fix it on the clipboard first: after copying, run
+   `pbpaste | sed -E 's/:\[[^]]*\]@/@/' | pbcopy`, then `pbpaste` to check the
+   result. Then store it: `security add-generic-password -a "$USER" -s bills-backup-db-url -w`
+3. The database password: Database, Settings, Reset database password (not the
+   Gmail app password, not the Supabase account password, not an API key). Save
+   it in Apple Passwords too:
    `security add-generic-password -a "$USER" -s bills-backup-db-password -w`
 4. The narrow Backblaze key (listBuckets, listFiles, writeFiles on the backup
    bucket only), then the bucket name:
@@ -487,13 +493,20 @@ command prompts for the value, so nothing lands in shell history):
 5. The age public key (`age1pq1...`, not secret; the private key stays in
    Apple Passwords): `mkdir -p ~/.config/bills`, then save the key as the only
    content of `~/.config/bills/age-recipient.txt`.
-6. `scripts/weekly-backup.sh --check` prints only OK or MISSING lines. Fix
+6. Supabase's CA certificate (public, not secret): Database, Settings, SSL
+   Configuration, Download certificate, then
+   `mv ~/Downloads/<downloaded file> ~/.config/bills/supabase-ca.crt`. The
+   backup connection verifies the server certificate against it and uses SCRAM
+   authentication only; channel binding is not offered by the pooler. If `--check` later shows a
+   failed database connection after Supabase changes its certificate, download
+   the certificate again to the same path.
+7. `scripts/weekly-backup.sh --check` prints only OK or MISSING lines. Fix
    every MISSING line; it exits 0 when ready.
-7. Run `scripts/weekly-backup.sh` once by hand and confirm the check below.
+8. Run `scripts/weekly-backup.sh` once by hand and confirm the check below.
    Afterwards `ls -la ~/.b2_account_info ~/.config/b2 2>/dev/null` should show
    nothing new: the script keeps b2's login cache in a temporary directory it
    deletes.
-8. `scripts/install-weekly-backup.sh` writes the plist into
+9. `scripts/install-weekly-backup.sh` writes the plist into
    `~/Library/LaunchAgents` and loads it. `scripts/install-weekly-backup.sh --uninstall`
    unloads and removes it.
 

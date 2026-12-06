@@ -132,6 +132,28 @@ describe('weekly-backup.sh', () => {
     expect(code).toMatch(/\[ "\$amaj" -gt 1 \] \|\| \{ \[ "\$amaj" -eq 1 \] && \[ "\$amin" -ge 3 \]/);
   });
 
+  test('verifies the server certificate and requires SCRAM', () => {
+    expect(code).toContain('export PGSSLMODE=verify-full');
+    expect(code).toContain('export PGSSLROOTCERT="$CA_FILE"');
+    expect(code).toContain('CA_FILE="$HOME/.config/bills/supabase-ca.crt"');
+    expect(code).toContain('export PGREQUIREAUTH=scram-sha-256');
+    expect(code).not.toMatch(/PGSSLMODE=require/);
+    expect(code).not.toContain('PGCHANNELBINDING');
+    expect(code).toContain('MISSING: Supabase CA certificate (~/.config/bills/supabase-ca.crt)');
+    expect(code).toContain('ok "Supabase CA certificate"');
+  });
+
+  test('connection settings are set before the trap and the URL parser', () => {
+    const first = code.indexOf('unset PGSERVICE PGSERVICEFILE');
+    expect(first).toBeGreaterThan(-1);
+    for (const m of ['export PGSSLMODE=verify-full', 'export PGSSLROOTCERT=', 'export PGREQUIREAUTH=', 'export PGCONNECT_TIMEOUT=30']) {
+      const i = code.indexOf(m);
+      expect(i).toBeGreaterThan(first);
+      expect(i).toBeLessThan(code.indexOf('trap on_exit EXIT'));
+      expect(i).toBeLessThan(code.indexOf('parse_db_url "$DB_URL"'));
+    }
+  });
+
   test('refuses files under 1 KB', () => {
     expect(run).toMatch(/1024/);
     expect(run).toMatch(/too small/i);
@@ -167,6 +189,7 @@ describe('parse_db_url', () => {
   test('rejects a URL with a password', () => {
     expect(parse('postgresql://postgres.abc:s3cret@pooler.example.com:5432/postgres').split('|')[0]).toBe('2');
     expect(parse('postgresql://postgres.abc:[YOUR-PASSWORD]@pooler.example.com:5432/postgres').split('|')[0]).toBe('2');
+    expect(parse('postgresql://postgres.abc:[YOUR-DATABASE-PASSWORD]@pooler.example.com:5432/postgres').split('|')[0]).toBe('2');
     expect(parse('postgresql://postgres.abc:@pooler.example.com:5432/postgres').split('|')[0]).toBe('2');
   });
   test('rejects anything else and parses nothing', () => {
