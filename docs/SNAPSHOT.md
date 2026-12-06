@@ -1,6 +1,6 @@
 # Project Snapshot
 
-**Last updated:** 2026-12-04 (end of session 24: Task 23 health watchdog ON and break-tested; Task 24 backup accounts and keys set up; the backup build is next)
+**Last updated:** 2026-12-05 (end of session 25: Task 24 backups redesigned to run from Aamir's Mac (D37), built, reviewed and pushed; Mac set up; go-live next)
 
 Paste this whole file into a new session to pick up where we left off. The
 full reasoning behind each decision is in its own file under
@@ -17,7 +17,7 @@ are.
 > I'm building a household bill/finance tracker in this repo
 > (`~/Developer/finance-tracker`). Brainstorming is done, the design is
 > **approved** (`docs/design.md`), and the implementation plan is written
-> (`docs/plan.md`). Phase 2 is complete and live; Phase 3 (the app) is complete and the app is live (Tasks 10 to 20; D35 moved hosting to Cloudflare Workers static assets). Phase 4 is under way: Tasks 21 (daily reminders), 22 (retention and nightly upkeep) and 23 (health watchdog) are live; Task 24 (backups) has its accounts set up. Read `docs/SNAPSHOT.md`,
+> (`docs/plan.md`). Phase 2 is complete and live; Phase 3 (the app) is complete and the app is live (Tasks 10 to 20; D35 moved hosting to Cloudflare Workers static assets). Phase 4 is under way: Tasks 21 (daily reminders), 22 (retention and nightly upkeep) and 23 (health watchdog) are live; Task 24 (backups) is built and set up, not yet live. Read `docs/SNAPSHOT.md`,
 > `docs/design.md`, and `docs/plan.md`, then continue from "Next step"
 > below. Record any new decision (with trade-offs and why) as a new file
 > `docs/decisions/NNN-short-slug.md`, add it to the table in this snapshot,
@@ -59,8 +59,8 @@ not money. Core needs:
   verified end to end. Task 22 (retention, heads-ups, session cap, nightly
   upkeep) is live too, with a 30-day heads-up gate before any deletion;
   its first nightly and morning runs were verified. Task 23 (the health
-  watchdog) is on. Task 24 (weekly encrypted backups) has its Backblaze
-  account and keys set up; the build is next. V4's
+  watchdog) is on. Task 24 (weekly encrypted backups) is built and the Mac is
+  set up; it goes live next session (D37: backups run from Aamir's Mac). V4's
   iPhone half (PWA,
   deploy, home-screen check) waits until Aamir has his iPhone. Brainstorming followed the superpowers process: questions →
   playback → written design → reviewer check → approval → plan.
@@ -748,6 +748,30 @@ not money. Core needs:
     install a recent, checksum-verified `age`. The private key exists only
     in Apple Passwords and on paper.
   - Two commits this session plus this snapshot.
+- **Session 25 (2026-12-05):**
+  - **The backup design changed (D37).** Building the planned GitHub Action
+    turned up three Supabase-specific problems, each caught by an opus review:
+    `pg_read_all_data` quietly reaches cron, password hashes and live sign-in
+    secrets; narrow grants can't reach the `auth` schema; and, verified
+    locally and rolled back, any direct database login can attach a
+    temporary trigger to `pg_net`'s tables and run code as `postgres`. A
+    security definer export function also had a temp-type hijack (fixed
+    before it was dropped). So no stored database login is safe in GitHub.
+  - **Backups now run weekly from Aamir's Mac** (Aamir chose this after
+    comparing GitHub, an Edge Function and the Mac): `launchd` runs
+    `scripts/weekly-backup.sh`, which dumps with PostgreSQL 17's `pg_dump`
+    (live sign-in tables left out), encrypts to the post-quantum public key,
+    uploads to the locked bucket with the narrow key, checks the upload and
+    logs the run. Secrets live only in the Mac's Keychain and travel only in
+    environment variables. The connection verifies Supabase's certificate and
+    uses SCRAM only. The Supabase CLI was ruled out because it needs Docker.
+  - **The health watchdog now also needs a backup within 10 days** (migration
+    committed, not yet applied live, so the switch-on and the first backup
+    happen in one sitting).
+  - **Mac set up:** PostgreSQL 17 tools, the five Keychain items (Aamir), the
+    public key file, Supabase's certificate; the setup check passes.
+  - **708 unit tests and 337 db tests pass.** Four commits plus this snapshot,
+    all pushed; nothing changed on live.
 - **Mockups:** stored locally in `.superpowers/brainstorm/` (git-ignored, not
   pushed). The final picks are `minimal-v1.html` (layout), `pastel-v1.html`
   (theme, calendar, and donut A), and `screens-v1.html` + `screens-v2.html`
@@ -1213,6 +1237,17 @@ and the invite details.
 - **The backup key is made with the command-line tool,** because the
   dashboard's presets add powers the backup must not have.
 
+**New calls from session 25 (not yet reviewed by Aamir, except where noted):**
+- **Backups run from Aamir's Mac, no stored database login** (D37, Aamir).
+- **Native `pg_dump` with the database password in the Keychain**, not the
+  Supabase CLI (needs Docker) (Aamir).
+- **Verify-full TLS with Supabase's CA, SCRAM only;** channel binding isn't
+  offered by the pooler.
+- **The watchdog alarms after 10 days without a backup** (weekly schedule plus
+  3 days of slack); no grace period for "never ran".
+- **Rule:** a security definer function any login role can call must name
+  every type with its schema.
+
 Any new calls go in a fresh list here.
 
 ## Ruled out (and why)
@@ -1247,15 +1282,15 @@ None. Everything needed to plan the build is decided.
 
 ## Next step
 
-1. **Task 24: build the weekly encrypted backup.** The accounts and keys are
-   ready. Build: a read-only `backup_reader` role (migration), the
-   `backup.yml` workflow (PostgreSQL 17 client, a pinned recent `age`,
-   upload to the locked bucket, check it landed), restore steps in
-   `operations.md`, and a D26 update note. Then go live with Aamir's
-   go-ahead at each step (he sets the role password and the GitHub
-   secrets), run the first backup, and test a restore into the local app.
-   Every future app deploy: Aamir runs `npm run deploy -- --check` then
-   `npm run deploy` in his own Terminal.
+1. **Task 24 go-live, then the restore test.** In one sitting: apply the
+   health-check migration (`db push --linked`), Aamir runs
+   `scripts/weekly-backup.sh --check` and then the first backup, verify the
+   upload and the log entry, trigger the health check (green), and install
+   the weekly schedule (`scripts/install-weekly-backup.sh`). Then test a real
+   restore into the local app (Aamir decrypts with his private key), record
+   it in `verify-early.md`, and fix stale `backup.yml` mentions in the plan.
+   After that, Phase 5 (Task 25). Every future app deploy: Aamir runs
+   `npm run deploy -- --check` then `npm run deploy` in his own Terminal.
 2. **Watch the daily health Action.** A failure email from GitHub means
    look right away.
 3. **V4: the iPhone install check,** whenever Aamir has his iPhone and a
