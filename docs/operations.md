@@ -453,4 +453,120 @@ git-ignored `.wrangler/` folder for each run and deleted afterwards.
    then Domains & Routes), since the script redacts it from its output. Set
    Supabase Auth Site URL to that workers.dev address.
 
+## Weekly backups
+
+**What runs.** A macOS `launchd` job (`local.bills.weekly-backup`) runs
+`scripts/weekly-backup.sh` every Sunday at 10:00 local time, or at the next
+wake if the Mac was asleep (D37). The script dumps the data of the `public`
+and `auth` schemas with PostgreSQL 17's `pg_dump`, compresses it, encrypts it
+with `age` to the public key, uploads it to the private Backblaze B2 bucket
+(Object Lock, D26), checks the upload's name and size (`b2 file upload` also checks the file's
+SHA1 on the server), and records the run in
+`public.job_runs` as job `backup`. The live sign-in tables (sessions, refresh
+and one-time tokens, flow state, audit log, MFA challenges) are left out. The
+plaintext never touches disk. A run with a dump under 1 KB is refused. The
+daily health check fails, and GitHub emails, when no backup has succeeded in
+10 days.
+
+**One-time setup** (in Terminal.app on the Mac that will run it; each Keychain
+command prompts for the value, so nothing lands in shell history):
+1. `brew install postgresql@17 age b2-tools` (age must be 1.3 or newer).
+2. In Supabase, Connect, Session pooler: copy the connection URL **without the
+   password**, in the form `postgresql://postgres.<project-ref>@<pooler-host>:5432/postgres`
+   (delete the `:[YOUR-PASSWORD]` part the Connect box shows; the script
+   refuses a URL that contains a password).
+   Store it: `security add-generic-password -a "$USER" -s bills-backup-db-url -w`
+3. The database password (Project Settings, Database; reset it there if it is
+   not in Apple Passwords):
+   `security add-generic-password -a "$USER" -s bills-backup-db-password -w`
+4. The narrow Backblaze key (listBuckets, listFiles, writeFiles on the backup
+   bucket only), then the bucket name:
+   `security add-generic-password -a "$USER" -s bills-backup-b2-key-id -w`,
+   `security add-generic-password -a "$USER" -s bills-backup-b2-app-key -w`,
+   `security add-generic-password -a "$USER" -s bills-backup-b2-bucket -w`
+5. The age public key (`age1pq1...`, not secret; the private key stays in
+   Apple Passwords): `mkdir -p ~/.config/bills`, then save the key as the only
+   content of `~/.config/bills/age-recipient.txt`.
+6. `scripts/weekly-backup.sh --check` prints only OK or MISSING lines. Fix
+   every MISSING line; it exits 0 when ready.
+7. Run `scripts/weekly-backup.sh` once by hand and confirm the check below.
+   Afterwards `ls -la ~/.b2_account_info ~/.config/b2 2>/dev/null` should show
+   nothing new: the script keeps b2's login cache in a temporary directory it
+   deletes.
+8. `scripts/install-weekly-backup.sh` writes the plist into
+   `~/Library/LaunchAgents` and loads it. `scripts/install-weekly-backup.sh --uninstall`
+   unloads and removes it.
+
+**Checking it.**
+- The log: `tail ~/Library/Logs/bills-weekly-backup.log`. It holds timestamps,
+  step names and byte counts only. A failed run also shows a macOS
+  notification ("Bills backup failed: see the log").
+- The record: `select started_at, ok, detail from public.job_runs where job = 'backup' order by id desc limit 5;`
+  Success shows `bytes=<n>`; failure shows `failed=<step>` (dump, upload,
+  verify or record; see below for failures before that).
+- The watchdog: the health run prints `last_backup_ok_at`; it should be
+  within the last 7 days (or 10 at worst).
+- The bucket: use a throwaway login cache and read the key from the Keychain
+  into the environment (never into the command line), then delete the cache:
+  ```
+  d=$(mktemp -d); export B2_ACCOUNT_INFO="$d/info"
+  B2_APPLICATION_KEY_ID=$(security find-generic-password -a "$USER" -s bills-backup-b2-key-id -w) \
+  B2_APPLICATION_KEY=$(security find-generic-password -a "$USER" -s bills-backup-b2-app-key -w) \
+  b2 ls --long "b2://$(security find-generic-password -a "$USER" -s bills-backup-b2-bucket -w)/"
+  rm -rf "$d"; unset B2_ACCOUNT_INFO
+  ```
+  or use the Backblaze web UI. Files are named `bills-<UTC time>.sql.gz.age`;
+  Object Lock keeps each for 56 days and the lifecycle rule removes old ones.
+
+**Running it by hand.** `scripts/weekly-backup.sh` in Terminal.app, any time.
+It makes a new file each run and records itself like the scheduled run.
+
+**When the watchdog emails about a backup.** The Mac was probably off, asleep
+for over a week, or logged out, or a step is failing. Check the log and the
+`job_runs` rows above. Any failure before the database connection succeeds
+(missing tools or Keychain items, a URL problem, a wrong password, an
+unreachable database) shows up only in the notification, the log and the
+10-day alarm, not in `job_runs`: run `scripts/weekly-backup.sh --check`.
+Failures after the connection check are recorded: `failed=dump` (a dump
+problem such as a tool version other than 17), `failed=upload` or
+`failed=verify` (a bad Backblaze key or bucket name), `failed=record` (a
+database problem). After the fix, run the script by hand. A failed run stays in the 24-hour failure count, so the health check
+turns green a day after.
+
 ## Restore
+
+Backups hold data only, so the schema comes from this repo's migrations. The
+restoring Mac needs `age` 1.3 or newer and `psql` 17.6 or newer.
+1. Get the newest file: the Backblaze web UI, or the b2 tool with a throwaway
+   login cache and the master key read into the environment (never argv; the
+   narrow key cannot download). Put the master key in the clipboard from Apple
+   Passwords, then:
+   ```
+   d=$(mktemp -d); export B2_ACCOUNT_INFO="$d/info"
+   export B2_APPLICATION_KEY_ID="<master key id>"; export B2_APPLICATION_KEY="$(pbpaste)"; pbcopy </dev/null
+   b2 ls --long "b2://<bucket>/"
+   b2 file download "b2://<bucket>/<file>" <local file>
+   rm -rf "$d"; unset B2_ACCOUNT_INFO B2_APPLICATION_KEY B2_APPLICATION_KEY_ID
+   ```
+2. Put the private key from Apple Passwords in a file only you can read: copy
+   it, then `(umask 077; pbpaste > ~/age-key.txt)`, then clear the clipboard with
+   `pbcopy </dev/null`. Delete that file when done (`rm ~/age-key.txt`).
+3. Rehearse on a fresh LOCAL stack first: `npx supabase db reset`. Then stream
+   the file straight into one transaction, so no plaintext dump lands on disk
+   (`--single-transaction` only applies with `-c` or `-f`, hence the explicit
+   `-f -`):
+   ```
+   age -d -i ~/age-key.txt <file>.age | gunzip \
+     | psql --single-transaction -v ON_ERROR_STOP=1 \
+         -c 'set session_replication_role = replica' -f - "<local db url>"
+   ```
+   A failure rolls everything back and leaves nothing behind, so a failed load
+   can simply be re-run. Check the row counts and sign in.
+4. For a real disaster, do the same into a new or reset Supabase project after
+   applying this repo's migrations (`npx supabase db push --linked`; the
+   `maintenance-daily` cron job returns with the migrations). Sign-in sessions
+   were not backed up, so everyone signs in again. Re-create by hand what the
+   dump does not hold: the Vault secrets `health_token`, `cron_secret` and
+   `functions_url`; the `reminders-daily` cron job; the Edge Function secrets;
+   the Auth settings (Site URL, SMTP, providers); and redeploy the app.
+5. Delete the key file and any other plaintext afterwards.
