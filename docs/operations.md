@@ -133,9 +133,10 @@ can read or change this table.
 UTC (about an hour after the 8 a.m. PST reminder run, D29). It POSTs to the
 database function `public.health_check`, which counts as activity, so the free
 Supabase project does not pause after 7 idle days (D27, D31). The function
-returns only `ok`, `last_reminders_ok_at`, `last_maintenance_ok_at` and
-`failures_24h`. Its table, `public.job_runs`, is where the reminder and
-maintenance jobs record each run (Task 21 writes to it); no client can read it.
+returns only `ok`, `last_reminders_ok_at`, `last_maintenance_ok_at`,
+`last_backup_ok_at` and `failures_24h`. Its table, `public.job_runs`, is where
+the reminder, maintenance and backup jobs record each run (Task 21 writes to
+it); no client can read it.
 
 **Repo secrets it needs** (Settings → Secrets and variables → Actions):
 `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `HEALTH_TOKEN`. No secret API key
@@ -164,19 +165,23 @@ request succeeded and the token matched.
 notice, when any of these holds:
 - no successful `reminders` run in the last 26 hours,
 - no successful `maintenance` run in the last 26 hours,
+- no successful `backup` run in the last 10 days,
 - any failed run in the last 24 hours,
 - an HTTP error, a timeout, or a wrong token.
 
 GitHub often starts scheduled runs late (by several hours on some days); the
 26-hour window absorbs that, so a late run is not a false alarm.
 
-**When it goes red.** The run prints only `ok`, the two last-success times and
-`failures_24h`. Check `public.job_runs` (`select job, started_at, ok, detail
+**When it goes red.** The run prints only `ok`, the three last-success times
+(reminders, maintenance, backup) and `failures_24h`. Check `public.job_runs`
+(`select job, started_at, ok, detail
 from public.job_runs order by id desc limit 10;`) and `cron.job_run_details`
 to see which job failed and which step, fix the cause, then re-run the job by
 hand ("Daily reminders" or "Nightly upkeep and retention") and the workflow.
 A failed run stays in the 24-hour count, so the check turns green again a day
-after the failure even once things are fixed.
+after the failure even once things are fixed. A failed backup counts there too.
+A red caused by a stale or null `last_backup_ok_at` is fixed by running the
+weekly backup by hand on Aamir's Mac (see "Weekly backups").
 
 **Warnings.**
 - If GitHub emails that a workflow will be disabled, re-enable it by hand. A

@@ -18,7 +18,8 @@ jobs:
     env:
       # The watchdog is on (Task 23): the job fails, and GitHub emails the
       # owner, when health_check reports ok = false (no reminders or
-      # maintenance success within 26 hours, or a failed run in the last 24),
+      # maintenance success within 26 hours, no backup success within 10 days,
+      # or a failed run in the last 24 hours),
       # as well as on HTTP errors and forbidden. Set to 'false' only to fall
       # back to a plain keep-alive.
       WATCHDOG_ENFORCE: 'true'
@@ -50,11 +51,12 @@ jobs:
           echo "ok: $ok"
           echo "last_reminders_ok_at: $(jq -r '.last_reminders_ok_at' "$resp")"
           echo "last_maintenance_ok_at: $(jq -r '.last_maintenance_ok_at' "$resp")"
+          echo "last_backup_ok_at: $(jq -r '.last_backup_ok_at' "$resp")"
           echo "failures_24h: $(jq -r '.failures_24h' "$resp")"
           rm -f "$resp"
           if [ "$WATCHDOG_ENFORCE" = 'true' ]; then
             if [ "$ok" != 'true' ]; then
-              echo "::error::watchdog: the daily jobs are not healthy"
+              echo "::error::watchdog: the scheduled jobs are not healthy"
               exit 1
             fi
           else
@@ -63,7 +65,6 @@ jobs:
 
       # Against GitHub's 60-day inactivity rule (D27): re-enable this workflow
       # on every run, even after a failure.
-      # Task 24 adds `gh workflow enable backup.yml` here once backup.yml exists.
       - name: Re-enable this workflow
         if: always()
         env:
