@@ -1,6 +1,6 @@
 # Project Snapshot
 
-**Last updated:** 2026-12-05 (end of session 25: Task 24 backups redesigned to run from Aamir's Mac (D37), built, reviewed and pushed; Mac set up; go-live next)
+**Last updated:** 2026-12-07 (end of session 26: Task 24 live, weekly backups from Aamir's Mac running, restore tested; Phase 4 complete; Phase 5 next)
 
 Paste this whole file into a new session to pick up where we left off. The
 full reasoning behind each decision is in its own file under
@@ -17,7 +17,7 @@ are.
 > I'm building a household bill/finance tracker in this repo
 > (`~/Developer/finance-tracker`). Brainstorming is done, the design is
 > **approved** (`docs/design.md`), and the implementation plan is written
-> (`docs/plan.md`). Phase 2 is complete and live; Phase 3 (the app) is complete and the app is live (Tasks 10 to 20; D35 moved hosting to Cloudflare Workers static assets). Phase 4 is under way: Tasks 21 (daily reminders), 22 (retention and nightly upkeep) and 23 (health watchdog) are live; Task 24 (backups) is built and set up, not yet live. Read `docs/SNAPSHOT.md`,
+> (`docs/plan.md`). Phase 2 is complete and live; Phase 3 (the app) is complete and the app is live (Tasks 10 to 20; D35 moved hosting to Cloudflare Workers static assets). Phase 4 is complete: Tasks 21 (daily reminders), 22 (retention and nightly upkeep), 23 (health watchdog) and 24 (weekly backups from Aamir's Mac, D37, with a tested restore) are live. Phase 5 (Task 25) is next. Read `docs/SNAPSHOT.md`,
 > `docs/design.md`, and `docs/plan.md`, then continue from "Next step"
 > below. Record any new decision (with trade-offs and why) as a new file
 > `docs/decisions/NNN-short-slug.md`, add it to the table in this snapshot,
@@ -59,15 +59,16 @@ not money. Core needs:
   verified end to end. Task 22 (retention, heads-ups, session cap, nightly
   upkeep) is live too, with a 30-day heads-up gate before any deletion;
   its first nightly and morning runs were verified. Task 23 (the health
-  watchdog) is on. Task 24 (weekly encrypted backups) is built and the Mac is
-  set up; it goes live next session (D37: backups run from Aamir's Mac). V4's
+  watchdog) is on. Task 24 (weekly encrypted backups, run from Aamir's Mac,
+  D37) is live and a restore from a real backup was tested: **Phase 4 is
+  complete.** V4's
   iPhone half (PWA,
   deploy, home-screen check) waits until Aamir has his iPhone. Brainstorming followed the superpowers process: questions →
   playback → written design → reviewer check → approval → plan.
 - **Repo contents:** `README.md`, `.gitignore`, `docs/SNAPSHOT.md` (this
   file), `docs/design.md` (approved design), `docs/plan.md` (implementation
   plan), `docs/requirements.md`, `docs/decisions/` (one file per
-  decision, D1–D36), the app scaffold (Vite + React + TypeScript,
+  decision, D1–D37), the app scaffold (Vite + React + TypeScript,
   `src/lib/config.ts`, `vitest.config.ts`), local Supabase config
   (`supabase/`), `.env.example`, CI (`.github/workflows/ci.yml`),
   `supabase/functions/_shared/email.ts` (`sendEmail`),
@@ -772,6 +773,24 @@ not money. Core needs:
     public key file, Supabase's certificate; the setup check passes.
   - **708 unit tests and 337 db tests pass.** Four commits plus this snapshot,
     all pushed; nothing changed on live.
+- **Session 26 (2026-12-07):**
+  - **Task 24 is live.** The health-check migration was pushed, Aamir ran the
+    setup check (all OK) and the first backup from Terminal, and the health
+    run came back green with the backup time. The weekly `launchd` job is
+    installed (Sundays 10:00 PT); a test start through it worked with no
+    Keychain prompt, so the unattended path is proven too.
+  - **A restore from a real backup passed** (on the second try). Aamir
+    decrypted the newest file with his private key and streamed it into the
+    local app; every table matched live, sign-in tables came back empty by
+    design, and the restored account signed in and saw its bills. The first
+    try rolled back cleanly: live Auth had been upgraded past the local copy,
+    so the restore steps now match the Auth version first.
+  - **An old Backblaze login cache** from the key-making night was still on
+    the Mac; Aamir deleted it, and the setup steps now say so.
+  - **GitHub ran one daily health check about 12.5 hours late;** it still
+    passed.
+  - One docs commit plus this snapshot. Local test data was saved and put
+    back; nothing else changed on live.
 - **Mockups:** stored locally in `.superpowers/brainstorm/` (git-ignored, not
   pushed). The final picks are `minimal-v1.html` (layout), `pastel-v1.html`
   (theme, calendar, and donut A), and `screens-v1.html` + `screens-v2.html`
@@ -822,6 +841,7 @@ discussed).
 | [D31](decisions/031-pause-check-on-live-project.md) | **Drop the early pause test (V2).** Supabase documents that API calls prevent pausing. Instead, watch the live project for a pause-warning email for its first 3 weeks. (Aamir's choice after the plan review.) | Decided |
 | [D32](decisions/032-public-repo-exposure.md) | **The public repo never identifies the live app:** no project URL or ref, Pages address, sender Gmail, bucket name, or family emails. The deploy script fills them in from git-ignored files. **Supabase Auth sends at most 10 emails an hour**, so code-request spam to a known email can't use up Gmail's daily limit. Turnstile CAPTCHA only if abuse appears. (Aamir, after a pre-push check.) | Decided |
 | [D33](decisions/033-no-passwords-at-all.md) | **No password ever works.** A trigger on Supabase's user table blanks every password, so an attacker's sign-up for an invited email (which D23's test showed survives the real person's code sign-in) can never be used. Sign-in stays code-only (D18); the invite design and the hook (D23) stay. Tests and CI guard it; D23's fallback stays in reserve. (Aamir, after Task 3's test failed.) | Decided |
+| [D37](decisions/037-backups-from-the-mac.md) | **Weekly backups run from Aamir's Mac, with no database login stored elsewhere.** `launchd` runs PostgreSQL 17's `pg_dump`, `age` and the narrow Backblaze key from the Keychain; each run is logged and the watchdog alarms after 10 days without one. Any direct database login on Supabase could be escalated through `pg_net`'s defaults, so none is kept in GitHub. Changes D26. (Aamir, after three GitHub designs failed review.) | Decided |
 | [D36](decisions/036-pg-net-grants.md) | **Schedule reminders with pg_cron + pg_net, and accept Supabase's grants on `net`.** The grants can't be revoked by our migrations; tests prove the API can't reach them (REST refuses, GraphQL lists nothing, no exposed function or view refers to `net`), and production checks the Data API's exposed schemas and extra search path by hand. (Aamir, after the grants turned up in Task 21.) | Decided |
 | [D35](decisions/035-host-on-workers-static-assets.md) | **Host on Cloudflare Workers static assets, not Pages.** Same `_headers`, SPA mode, preview URLs off, config generated at deploy time so the name stays out of the repo, minimal Wrangler scopes, Aamir runs deploys in his own terminal. (Aamir, after Pages delegated to Workers.) | Decided |
 | [D34](decisions/034-housemates-read-full-profiles.md) | **Housemates may read each other's full profile row** (time zone, reminder settings), as the plan's data model has it, but **not edit it**; the app shows only names. A deliberate exception to §9's wording; a test pins it. (Aamir, after the test audit.) | Decided |
@@ -1248,6 +1268,13 @@ and the invite details.
 - **Rule:** a security definer function any login role can call must name
   every type with its schema.
 
+**New calls from session 26 (not yet reviewed by Aamir, except where noted):**
+- **The local stack runs the live Auth version** (`supabase/.temp/gotrue-version`
+  set to v2.199.0), so restore rehearsals and local tests match live; CI
+  keeps the CLI's default.
+- **The restore test's record leaves out live row counts,** since the repo is
+  public.
+
 Any new calls go in a fresh list here.
 
 ## Ruled out (and why)
@@ -1282,21 +1309,20 @@ None. Everything needed to plan the build is decided.
 
 ## Next step
 
-1. **Task 24 go-live, then the restore test.** In one sitting: apply the
-   health-check migration (`db push --linked`), Aamir runs
-   `scripts/weekly-backup.sh --check` and then the first backup, verify the
-   upload and the log entry, trigger the health check (green), and install
-   the weekly schedule (`scripts/install-weekly-backup.sh`). Then test a real
-   restore into the local app (Aamir decrypts with his private key), record
-   it in `verify-early.md`, and fix stale `backup.yml` mentions in the plan.
-   After that, Phase 5 (Task 25). Every future app deploy: Aamir runs
-   `npm run deploy -- --check` then `npm run deploy` in his own Terminal.
-2. **Watch the daily health Action.** A failure email from GitHub means
+1. **Phase 5, Task 25:** walk the production checklist, run the full test
+   suite from a clean clone, then household acceptance and the pause watch
+   (D31). Every future app deploy: Aamir runs `npm run deploy -- --check`
+   then `npm run deploy` in his own Terminal (the site hasn't been redeployed
+   since Nov 27).
+2. **Check the first unattended backup** after Sunday, Dec 13, 10:00 AM PT:
+   the log (`~/Library/Logs/bills-weekly-backup.log`), a new `backup` row in
+   `job_runs`, and the health run's `last_backup_ok_at`.
+3. **Watch the daily health Action.** A failure email from GitHub means
    look right away.
-3. **V4: the iPhone install check,** whenever Aamir has his iPhone and a
+4. **V4: the iPhone install check,** whenever Aamir has his iPhone and a
    free Cloudflare account. The app is deployed once, added to the home
    screen, and a sign-in code is used inside it.
-4. **Ask before every commit and every push.** About 7 commits per
+5. **Ask before every commit and every push.** About 7 commits per
    session, or whatever cap Aamir sets for the day.
 
 ## Working conventions
