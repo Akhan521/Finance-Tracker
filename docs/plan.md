@@ -135,7 +135,7 @@ raise it with Aamir before building on it.
 ```
 .github/workflows/ci.yml            typecheck, unit + db tests, bundle secret check (Task 1)
 .github/workflows/daily-health.yml  keep-alive + watchdog + workflow re-enable (Task 23)
-.github/workflows/backup.yml        weekly encrypted dump to B2 (Task 24)
+scripts/weekly-backup.sh            weekly encrypted dump to B2, run from Aamir's Mac (Task 24, D37)
 docs/plan.md · docs/verify-early.md · docs/operations.md (setup, secrets, restore)
 public/                              icons (192, 512, apple-touch 180)
 scripts/deploy.mjs                   build, fill _headers from _headers.template, wrangler deploy (V4, Task 20)
@@ -1426,8 +1426,9 @@ test('the daily function sends one Mailpit email per person and logs a job run',
     response (`::add-mask::`) before any output, and never `echo` secrets.
   - The health step fails the job when `ok` is false and prints only the
     field names and timestamps.
-  - A final step, `if: always()`, runs `gh workflow enable daily-health.yml`
-    and `gh workflow enable backup.yml`, with `GH_TOKEN: ${{ github.token }}`.
+  - A final step, `if: always()`, runs `gh workflow enable daily-health.yml`,
+    with `GH_TOKEN: ${{ github.token }}`. (There is no backup workflow to
+    re-enable: backups run from Aamir's Mac, D37.)
   - Confirm in GitHub settings that failed-workflow emails reach Aamir.
   - Add two warnings to `operations.md`:
     - "If GitHub emails that a workflow will be disabled, re-enable it by
@@ -1449,6 +1450,18 @@ test('the daily function sends one Mailpit email per person and logs a job run',
 - [ ] **Step 6: Commit.** `git add -A && git commit -m "Add the health check and the daily watchdog"`
 
 ### Task 24: Weekly encrypted backups and a tested restore (D26)
+
+> **Update (2026-12-05, D37).** Built differently from Steps 2 to 5 below.
+> No database login can be stored safely outside the Mac on Supabase, so
+> there is no `backup_reader` role and no `backup.yml` workflow. A `launchd`
+> job on Aamir's Mac runs `scripts/weekly-backup.sh` every Sunday:
+> PostgreSQL 17's `pg_dump`, `age` to the public key, and an upload with the
+> narrow Backblaze key (the database login and that key live in the
+> Keychain). Each run records itself in
+> `job_runs`, and the health check fails when no backup has succeeded in 10
+> days (migration `backup_health`). The restore streams the file into one
+> transaction, so no plaintext dump lands on disk. Setup, checks and the
+> restore are in `operations.md`; the restore test is in `verify-early.md`.
 
 **Files:**
 - Create: `.github/workflows/backup.yml`, migration `backup_role`

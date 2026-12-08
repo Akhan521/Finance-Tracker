@@ -38,3 +38,9 @@ GitHub, with about 8 weeks kept. It must be free.
 - **Restores use Supabase's documented method:** set
   `session_replication_role = replica`, then load the data. This works on a
   hosted project too, unlike `--disable-triggers`.
+
+**Update (2026-12-07, D37).** The backup runs weekly from Aamir's Mac, not a
+GitHub Action, and no `backup_reader` role exists: any direct database login
+on Supabase could be escalated. The bucket, Object Lock, `age` encryption and
+the excluded sign-in tables stay. A restore from a real backup was tested on
+2026-12-07 (`verify-early.md`).

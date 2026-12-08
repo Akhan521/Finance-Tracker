@@ -143,3 +143,40 @@ in for them.
   before sending it.
 - The hook is on in the dashboard and in `config.toml`. Add it to the
   production settings checklist.
+
+## Restore test: a real weekly backup loads and signs in (Task 24)
+
+**Date:** 2026-12-07 PT · **Result: pass** (on the second attempt)
+
+**What was done**
+- Go-live first: the `backup_health` migration was pushed to live, then Aamir
+  ran `scripts/weekly-backup.sh --check` (all OK, including the verified
+  database certificate) and the first backup by hand. Each run dumped,
+  uploaded, checked the upload and recorded itself in `job_runs`. The daily
+  health run, started by hand, was green with `last_backup_ok_at` set.
+- The weekly `launchd` job was installed and started once with
+  `launchctl kickstart`. It ran the same steps with no Keychain prompt, so
+  the scheduled path works, not only Terminal.
+- Aamir downloaded that newest file from the Backblaze web UI, decrypted it
+  with his private key and streamed it into an empty LOCAL database in one
+  transaction (`operations.md`, Restore). The key never left his Terminal.
+  The local test data was saved first and put back afterwards.
+
+**Results**
+- **First attempt: rolled back.** `age` and `gunzip` worked, but `psql`
+  stopped on the first `auth` table: live Auth (v2.199.0) had added columns
+  that the local Auth (v2.197.0) lacked. The table was empty, but `pg_dump`
+  names every column. One transaction meant nothing was left behind.
+  Pointing the local stack at the live Auth version fixed it.
+- **Second attempt: pass.** Every restored table's row count equalled
+  live, except `job_runs`, one short as expected (the dump is taken just
+  before the run records itself). The live sign-in tables came back empty, as
+  designed (D26). The restored account signed in locally with a fresh code
+  and saw its household, bills and categories through row-level security.
+
+**What this changes**
+- **A restore target needs the same Auth version as live, or newer.** The
+  Restore section now checks this first. A new Supabase project after a
+  disaster runs the newest Auth, so only local rehearsals need the step.
+- **Backups, the restore and the alarm are proven end to end.** A missed
+  backup turns the health check red after 10 days.

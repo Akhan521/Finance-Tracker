@@ -505,7 +505,9 @@ command prompts for the value, so nothing lands in shell history):
 8. Run `scripts/weekly-backup.sh` once by hand and confirm the check below.
    Afterwards `ls -la ~/.b2_account_info ~/.config/b2 2>/dev/null` should show
    nothing new: the script keeps b2's login cache in a temporary directory it
-   deletes.
+   deletes. An older `~/.b2_account_info` left from creating the narrow key
+   with the master key may still be there (`b2 account clear` can leave the
+   file behind): delete it with `rm ~/.b2_account_info`.
 9. `scripts/install-weekly-backup.sh` writes the plist into
    `~/Library/LaunchAgents` and loads it. `scripts/install-weekly-backup.sh --uninstall`
    unloads and removes it.
@@ -549,7 +551,12 @@ turns green a day after.
 ## Restore
 
 Backups hold data only, so the schema comes from this repo's migrations. The
-restoring Mac needs `age` 1.3 or newer and `psql` 17.6 or newer.
+restoring Mac needs `age` 1.3 or newer and `psql` 17.6 or newer (Homebrew's
+`postgresql@17` is not on the PATH: use `/opt/homebrew/opt/postgresql@17/bin/psql`).
+The target's Auth version must be the same as the live project's or newer:
+the dump names every `auth` column, so an older Auth rejects it (a load
+stopped on `column ... of relation "custom_oauth_providers" does not exist`
+in the first restore test). A new Supabase project runs the newest Auth.
 1. Get the newest file: the Backblaze web UI, or the b2 tool with a throwaway
    login cache and the master key read into the environment (never argv; the
    narrow key cannot download). Put the master key in the clipboard from Apple
@@ -564,17 +571,23 @@ restoring Mac needs `age` 1.3 or newer and `psql` 17.6 or newer.
 2. Put the private key from Apple Passwords in a file only you can read: copy
    it, then `(umask 077; pbpaste > ~/age-key.txt)`, then clear the clipboard with
    `pbcopy </dev/null`. Delete that file when done (`rm ~/age-key.txt`).
-3. Rehearse on a fresh LOCAL stack first: `npx supabase db reset`. Then stream
-   the file straight into one transaction, so no plaintext dump lands on disk
+3. Rehearse on a fresh LOCAL stack first. Save any local test data you want
+   to keep, then match Auth: `npx supabase services` lists local and linked
+   versions; if `supabase/gotrue` differs, put the linked version (such as
+   `v2.199.0`) in `supabase/.temp/gotrue-version` and run `npx supabase stop`
+   and `npx supabase start`. Then `npx supabase db reset --local` (always
+   `--local`: `--linked` would reset the live database). Stream the file
+   straight into one transaction, so no plaintext dump lands on disk
    (`--single-transaction` only applies with `-c` or `-f`, hence the explicit
    `-f -`):
    ```
    age -d -i ~/age-key.txt <file>.age | gunzip \
-     | psql --single-transaction -v ON_ERROR_STOP=1 \
+     | /opt/homebrew/opt/postgresql@17/bin/psql --single-transaction -v ON_ERROR_STOP=1 \
          -c 'set session_replication_role = replica' -f - "<local db url>"
    ```
-   A failure rolls everything back and leaves nothing behind, so a failed load
-   can simply be re-run. Check the row counts and sign in.
+   It prints one `COPY <rows>` line per table (no `COMMIT` line). A failure
+   rolls everything back and leaves nothing behind, so a failed load can
+   simply be re-run. Check the row counts against live and sign in.
 4. For a real disaster, do the same into a new or reset Supabase project after
    applying this repo's migrations (`npx supabase db push --linked`; the
    `maintenance-daily` cron job returns with the migrations). Sign-in sessions
@@ -582,4 +595,5 @@ restoring Mac needs `age` 1.3 or newer and `psql` 17.6 or newer.
    dump does not hold: the Vault secrets `health_token`, `cron_secret` and
    `functions_url`; the `reminders-daily` cron job; the Edge Function secrets;
    the Auth settings (Site URL, SMTP, providers); and redeploy the app.
-5. Delete the key file and any other plaintext afterwards.
+5. Delete the key file, the downloaded `.age` file and any other plaintext
+   afterwards.
