@@ -1,6 +1,6 @@
 # Project Snapshot
 
-**Last updated:** 2026-12-07 (end of session 26: Task 24 live, weekly backups from Aamir's Mac running, restore tested; Phase 4 complete; Phase 5 next)
+**Last updated:** 2026-12-08 (end of session 27: site redeployed, production checklist and fresh-clone tests pass, live invite test passed; Task 25 under way)
 
 Paste this whole file into a new session to pick up where we left off. The
 full reasoning behind each decision is in its own file under
@@ -17,7 +17,7 @@ are.
 > I'm building a household bill/finance tracker in this repo
 > (`~/Developer/finance-tracker`). Brainstorming is done, the design is
 > **approved** (`docs/design.md`), and the implementation plan is written
-> (`docs/plan.md`). Phase 2 is complete and live; Phase 3 (the app) is complete and the app is live (Tasks 10 to 20; D35 moved hosting to Cloudflare Workers static assets). Phase 4 is complete: Tasks 21 (daily reminders), 22 (retention and nightly upkeep), 23 (health watchdog) and 24 (weekly backups from Aamir's Mac, D37, with a tested restore) are live. Phase 5 (Task 25) is next. Read `docs/SNAPSHOT.md`,
+> (`docs/plan.md`). Phase 2 is complete and live; Phase 3 (the app) is complete and the app is live (Tasks 10 to 20; D35 moved hosting to Cloudflare Workers static assets). Phase 4 is complete: Tasks 21 (daily reminders), 22 (retention and nightly upkeep), 23 (health watchdog) and 24 (weekly backups from Aamir's Mac, D37, with a tested restore) are live. Phase 5 (Task 25) is under way: the production checklist, the fresh-clone test run and a live invite test are done; V4's iPhone check and household acceptance remain. Read `docs/SNAPSHOT.md`,
 > `docs/design.md`, and `docs/plan.md`, then continue from "Next step"
 > below. Record any new decision (with trade-offs and why) as a new file
 > `docs/decisions/NNN-short-slug.md`, add it to the table in this snapshot,
@@ -791,6 +791,31 @@ not money. Core needs:
     passed.
   - One docs commit plus this snapshot. Local test data was saved and put
     back; nothing else changed on live.
+- **Session 27 (2026-12-08):**
+  - **The site was redeployed** (Aamir, from his Terminal), so the pay sheet
+    pre-fill and the 44 px tap targets are live. Outside checks: all seven
+    security headers exact, the new bundle served with no secrets and no dev
+    toolbar (checked in a production build first), deep links load the app.
+  - **Task 25 step 1, the production checklist, matched in full.** Claude
+    checked the database read-only (Vault names, cron jobs, grants,
+    triggers, RLS on every table, functions, secret names) and the
+    dashboards through Aamir's signed-in browser (sign-in settings, rate
+    limits, SMTP, all six templates, the sign-up hook, Site URL, Data API,
+    one organization member with MFA). 2FA is on all five accounts (Aamir
+    confirmed three). The Secrets table gained `ALLOWED_ORIGIN` and the
+    backup secrets. From outside, the API refuses schema switching with the
+    publishable key, and GraphQL is off.
+  - **Task 25 step 2:** a fresh clone ran CI's steps plus lint: 708 unit and
+    337 db tests pass, and the bundle check is clean. The clone used its own
+    local project name so the main local data was untouched.
+  - **Live invite test passed.** Claude invited a plus alias of Aamir's Gmail
+    from the Household screen; the email arrived in the inbox the same
+    minute. Aamir signed in as the alias in a private window and joined;
+    both sides saw two members. The address got in through the invite alone
+    (the approved list was unchanged). Deleting the test account, as a
+    member, put live back exactly as before.
+  - **GitHub ran the daily health check about 9 hours late;** it passed.
+  - Two commits (one docs, this snapshot).
 - **Mockups:** stored locally in `.superpowers/brainstorm/` (git-ignored, not
   pushed). The final picks are `minimal-v1.html` (layout), `pastel-v1.html`
   (theme, calendar, and donut A), and `screens-v1.html` + `screens-v2.html`
@@ -1216,6 +1241,10 @@ and the invite details.
 - **Polish-pass additions:** the invite function's `APP_URL` check accepts
   `http://localhost@evil.com`-style values (owner-set, low risk); match
   `daily`'s stricter rule next time invite is deployed.
+- **Polish-pass addition (session 27):** `health_check` is executable by
+  `service_role` too (its default grant was never revoked); harmless, since
+  that key can do anything anyway and the function still needs the token.
+  Revoke it in the next migration that touches the function.
 
 **New calls from session 22 (not yet reviewed by Aamir, except where noted):**
 - **Automatically expose new tables: off on live** (Aamir).
@@ -1275,6 +1304,13 @@ and the invite details.
 - **The restore test's record leaves out live row counts,** since the repo is
   public.
 
+**New calls from session 27 (not yet reviewed by Aamir, except where noted):**
+- **Claude checks dashboards read-only in Aamir's signed-in browser** (Aamir
+  asked); anything behind a sign-in, a password or a sign-in code stays
+  Aamir's.
+- **A fresh-clone run gets its own local project name,** so `db reset` there
+  can't touch the main local data.
+
 Any new calls go in a fresh list here.
 
 ## Ruled out (and why)
@@ -1309,11 +1345,11 @@ None. Everything needed to plan the build is decided.
 
 ## Next step
 
-1. **Phase 5, Task 25:** walk the production checklist, run the full test
-   suite from a clean clone, then household acceptance and the pause watch
-   (D31). Every future app deploy: Aamir runs `npm run deploy -- --check`
-   then `npm run deploy` in his own Terminal (the site hasn't been redeployed
-   since Nov 27).
+1. **Phase 5, Task 25, what's left:** V4 (below), then Aamir's call on the
+   polish list first or the family first (Claude leans family first), then
+   household acceptance (step 3) and the 3-week pause watch (D31). Every
+   future app deploy: Aamir runs `npm run deploy -- --check` then
+   `npm run deploy` in his own Terminal.
 2. **Check the first unattended backup** after Sunday, Dec 13, 10:00 AM PT:
    the log (`~/Library/Logs/bills-weekly-backup.log`), a new `backup` row in
    `job_runs`, and the health run's `last_backup_ok_at`.
