@@ -31,7 +31,14 @@ Names and where they live. Never the values.
 | `CRON_SECRET` | Supabase Edge Function secrets; Apple Passwords | `functions/daily` (header `x-cron-secret`; at least 32 characters) |
 | `cron_secret` | Supabase Vault (project A) | The `reminders-daily` cron job; equals `CRON_SECRET` |
 | `functions_url` | Supabase Vault (project A) | The `reminders-daily` cron job (`https://<project-ref>.supabase.co/functions/v1`). Not secret, but kept out of the repo and out of the job text |
+| `ALLOWED_ORIGIN` | Supabase Edge Function secrets | `functions/invite` and `functions/delete-account` (the app's own origin; CORS answers only it) |
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `HEALTH_TOKEN` | GitHub repo secrets | `.github/workflows/daily-health.yml` (`HEALTH_TOKEN` equals the Vault `health_token`) |
+| `bills-backup-db-url`, `bills-backup-db-password`, `bills-backup-b2-key-id`, `bills-backup-b2-app-key`, `bills-backup-b2-bucket` | Keychain on Aamir's Mac (the database password also in Apple Passwords) | `scripts/weekly-backup.sh` (D37) |
+| Backblaze master key | Apple Passwords | Downloading a backup for a restore; making a new narrow key |
+| age private key | Apple Passwords, and on paper | Decrypting a backup (the public key, not secret, is `~/.config/bills/age-recipient.txt`) |
+
+Supabase adds its own `SUPABASE_*` secrets to every function (URL, keys,
+database URL); they are not set by hand and never leave Supabase.
 
 Set function secrets with `npx supabase secrets set --env-file <file outside
 the repo>`, then delete the file. If the app password might be exposed,
@@ -41,7 +48,9 @@ both places above.
 ## Production settings checklist
 
 The live project does **not** read `supabase/config.toml`. Set and check each
-of these by hand in the dashboard (verified 2026-11-05 unless noted).
+of these by hand in the dashboard (verified 2026-11-05 unless noted; the whole
+list, accounts included, was checked again on 2026-12-08 for Task 25 and
+matched).
 
 **Authentication → Sign In / Providers**
 - [x] Email: the only provider enabled (Phone, SAML, Web3, and every social
@@ -93,10 +102,10 @@ of these by hand in the dashboard (verified 2026-11-05 unless noted).
   (from migration `sign_up_gate`; applied with `npx supabase db push --linked`)
 
 **Database → Vault and tables**
-- [ ] Vault secret `health_token` exists (see "Keep-alive and health").
-- [ ] Migration `health` applied: `public.job_runs` records each reminder and
-  maintenance run, and the daily health workflow reads it through
-  `health_check`.
+- [x] Vault secret `health_token` exists (see "Keep-alive and health").
+- [x] Migrations `health` and `backup_health` applied: `public.job_runs`
+  records each reminder, maintenance and backup run, and the daily health
+  workflow reads it through `health_check`.
 
 **Database → Extensions, Vault and the daily job** (see "Daily reminders"; verified 2026-12-01)
 - [x] Migration `cron` applied: `pg_cron` and `pg_net` are enabled (`pg_net` in
@@ -121,6 +130,18 @@ retention"; verified 2026-12-03)
 - [x] `postgres` bypasses RLS (`select rolbypassrls from pg_roles where
   rolname = 'postgres';` is `true`); otherwise the session cleanup would
   silently delete nothing, because `auth.sessions` has RLS on.
+
+**Accounts** (verified 2026-12-08)
+- [x] Two-factor sign-in on the Supabase, sender Gmail, GitHub, Cloudflare and
+  Backblaze accounts.
+- [x] The Supabase organization has one member, Aamir (Owner).
+- [x] Backups: the newest `backup` run in `job_runs` is ok and under 10 days
+  old (see "Weekly backups").
+
+**Seen from outside** (2026-12-08). With the publishable key, Supabase's API
+gateway refuses any request that asks for another schema (`Accept-Profile`)
+with "Secret API key required", and `pg_graphql` is not enabled, so GraphQL
+answers nothing. Both are stricter than the settings above require.
 
 **The approved list.** Emails that may sign up without an invite live in
 `public.approved_emails`. Manage them in the SQL editor, always lowercase:
