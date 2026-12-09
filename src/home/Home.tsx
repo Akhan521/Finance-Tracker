@@ -134,12 +134,26 @@ export default function Home({ userId }: { userId: string }) {
       )}
 
       {hasBills.data === false ? (
-        <section className="empty">
-          <p className="empty-line">No bills yet.</p>
-          <Link to="/bills/new" className="empty-action">
-            Add your first bill
-          </Link>
-        </section>
+        // First run: this month's empty grid (calendar view only), then a prompt; no totals yet.
+        <>
+          {mode === 'calendar' && (
+            <CalendarView
+              year={ym.year}
+              month={ym.month}
+              today={today}
+              entries={[]}
+              emptyNote={false}
+              onSelectDay={() => {}}
+            />
+          )}
+          <section className={mode === 'calendar' ? 'first-bill' : 'first-bill alone'}>
+            <p className="first-bill-line">No bills yet.</p>
+            <p className="first-bill-hint">Add one and its due dates show up here.</p>
+            <Link to="/bills/new" className="empty-action">
+              Add your first bill
+            </Link>
+          </section>
+        </>
       ) : mode === 'calendar' ? (
         <>
           {entries.isError && !entries.data && <p role="alert" className="page-quiet">{errorMessage(entries.error)}</p>}

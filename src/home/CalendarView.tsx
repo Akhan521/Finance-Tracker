@@ -11,11 +11,21 @@ type Props = {
   onSelectDay: (date: string) => void;
   selectedDay?: string | null;
   loading?: boolean; // first load: say nothing about the month yet
+  emptyNote?: boolean; // false on first run, where Home shows its own prompt
 };
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
-export default function CalendarView({ year, month, today, entries, onSelectDay, selectedDay, loading }: Props) {
+export default function CalendarView({
+  year,
+  month,
+  today,
+  entries,
+  onSelectDay,
+  selectedDay,
+  loading,
+  emptyNote = true,
+}: Props) {
   const byDay = new Map<string, Status[]>();
   for (const e of entries) byDay.set(e.dueDate, [...(byDay.get(e.dueDate) ?? []), e.status]);
 
@@ -56,7 +66,7 @@ export default function CalendarView({ year, month, today, entries, onSelectDay,
           );
         })}
       </div>
-      {!loading && entries.length === 0 && <p className="nothing-due">Nothing due this month.</p>}
+      {emptyNote && !loading && entries.length === 0 && <p className="nothing-due">Nothing due this month.</p>}
     </section>
   );
 }

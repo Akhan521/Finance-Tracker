@@ -149,6 +149,29 @@ button.day {
   font-size: 14px;
 }
 
+/* First run: the prompt under the empty grid (or alone in the chart view). */
+.first-bill {
+  margin-top: var(--space-5);
+  text-align: center;
+}
+
+/* Chart view: no grid above, so give the prompt the old empty state's room. */
+.first-bill.alone {
+  margin-top: 96px;
+}
+
+.first-bill-line {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.first-bill-hint {
+  margin: var(--space-1) 0 var(--space-4);
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .totals {
   display: flex;
   margin-top: var(--space-5);

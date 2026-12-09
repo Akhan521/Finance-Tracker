@@ -177,6 +177,30 @@ describe('Home', () => {
     expect(document.body.textContent).not.toMatch(/\b\d+ bills?\b/i);
   });
 
+  test('first run shows the empty month with today marked, a hint, and no totals', () => {
+    m.hasBills = false;
+    m.entries = [];
+    wrap();
+    expect(screen.getByRole('region', { name: 'October 2026' })).toBeTruthy();
+    expect(document.querySelector('[aria-current="date"]')?.textContent).toBe('4');
+    expect(screen.getByText('No bills yet.')).toBeTruthy();
+    expect(screen.getByText('Add one and its due dates show up here.')).toBeTruthy();
+    expect(screen.queryByText('Nothing due this month.')).toBeNull();
+    expect(document.body.textContent).not.toContain('$0');
+  });
+
+  test('first run in the chart view shows the same prompt and no ring', async () => {
+    m.hasBills = false;
+    m.entries = [];
+    wrap();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Chart view' }));
+    expect(screen.queryByRole('region', { name: 'October 2026' })).toBeNull();
+    expect(screen.getByText('Add one and its due dates show up here.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Add your first bill' }).getAttribute('href')).toBe('/bills/new');
+    expect(screen.queryByText('Nothing due this month.')).toBeNull();
+    expect(document.body.textContent).not.toContain('$0');
+  });
+
   test('links to add a bill and to settings', () => {
     wrap();
     expect(screen.getByRole('link', { name: 'Add a bill' }).getAttribute('href')).toBe('/bills/new');
