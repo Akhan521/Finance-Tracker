@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import NameStep from './auth/NameStep';
 import SignIn from './auth/SignIn';
 import { useSession } from './auth/useSession';
@@ -49,6 +49,18 @@ function LoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) 
       </button>
     </main>
   );
+}
+
+// Signed out: the sign-in screen, at the front page. Any sign-out (Settings,
+// account deletion, another device, an expired session) leaves the address on
+// the page it happened on; without this, the next sign-in would land there.
+function SignedOut() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (pathname !== '/') navigate('/', { replace: true });
+  }, [pathname, navigate]);
+  return <SignIn />;
 }
 
 // Everything after sign-in: name, then a pending invite, then the app.
@@ -123,7 +135,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <OfflineBanner />
-      {session ? <Gate key={session.user.id} userId={session.user.id} /> : <SignIn />}
+      {session ? <Gate key={session.user.id} userId={session.user.id} /> : <SignedOut />}
     </BrowserRouter>
   );
 }

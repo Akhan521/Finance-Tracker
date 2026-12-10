@@ -9,12 +9,14 @@ const m = vi.hoisted(() => ({
   household: {} as Q,
   invites: {} as Q,
   signOut: vi.fn(),
+  session: null as unknown,
 }));
 
 vi.mock('./auth/useSession', () => ({
-  useSession: () => ({ session: { user: { id: 'u1' } }, loading: false }),
+  useSession: () => ({ session: m.session, loading: false }),
 }));
 vi.mock('./auth/SignIn', () => ({ default: () => <p>signin</p> }));
+vi.mock('./settings/Settings', () => ({ default: () => <p>settings</p> }));
 vi.mock('./lib/supabase', () => ({ supabase: { auth: { signOut: m.signOut } } }));
 vi.mock('./lib/config', () => ({ APP_NAME: 'Bills' }));
 vi.mock('./lib/queries', () => ({
@@ -42,6 +44,8 @@ const wrap = () =>
 describe('App gate', () => {
   beforeEach(() => {
     sessionStorage.clear();
+    window.history.replaceState(null, '', '/');
+    m.session = { user: { id: 'u1' } };
     m.signOut.mockReset().mockResolvedValue({ error: null });
     m.profile = ok({ display_name: 'Mom' });
     m.household = ok(null);
@@ -87,5 +91,39 @@ describe('App gate', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Not now' }));
     expect(screen.getByText('No bills yet.')).toBeTruthy();
     expect(sessionStorage.getItem('invite-dismissed:u1')).toBe('1');
+  });
+
+  test('signed out on a deeper page, the address goes back to the front page', () => {
+    m.session = null;
+    window.history.replaceState(null, '', '/settings/delete-account');
+    wrap();
+    expect(screen.getByText('signin')).toBeTruthy();
+    expect(window.location.pathname).toBe('/');
+  });
+
+  test('signing out from Settings and back in lands on Home, not Settings', () => {
+    window.history.replaceState(null, '', '/settings');
+    const client = new QueryClient();
+    const view = render(
+      <QueryClientProvider client={client}>
+        <App />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText('settings')).toBeTruthy();
+    m.session = null;
+    view.rerender(
+      <QueryClientProvider client={client}>
+        <App />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText('signin')).toBeTruthy();
+    m.session = { user: { id: 'u1' } };
+    view.rerender(
+      <QueryClientProvider client={client}>
+        <App />
+      </QueryClientProvider>,
+    );
+    expect(window.location.pathname).toBe('/');
+    expect(screen.getByText('No bills yet.')).toBeTruthy();
   });
 });
