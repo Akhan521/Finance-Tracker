@@ -32,9 +32,9 @@ const cats = [
   { id: 'c-m', scope: 'mine', name: 'Hobbies', color: '#CFE3F7', is_credit_card: false },
 ];
 
-const wrap = () =>
+const wrap = (path = '/bills/new') =>
   render(
-    <MemoryRouter initialEntries={['/bills/new']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/" element={<p>home</p>} />
         <Route path="/bills/new" element={<NewBill userId="u1" />} />
@@ -368,5 +368,18 @@ describe('NewBill', () => {
     const title = screen.getByLabelText('Bill');
     expect(title.getAttribute('placeholder')).toBe('e.g. Rent');
     expect(`${title.getAttribute('aria-label')} ${title.getAttribute('placeholder')} ${title.getAttribute('name') ?? ''}`).not.toMatch(/name/i);
+  });
+
+  test('a due date from the calendar is filled in', () => {
+    wrap('/bills/new?due=2026-12-14');
+    expect(row('Due').textContent).toContain('Every month, day 14');
+  });
+
+  test('a malformed or impossible due date in the address is ignored', () => {
+    for (const bad of ['2026-02-30', '14-12-2026', '2026-12-14x', 'tomorrow']) {
+      wrap(`/bills/new?due=${encodeURIComponent(bad)}`);
+      expect(row('Due').textContent).toContain('Choose');
+      cleanup();
+    }
   });
 });

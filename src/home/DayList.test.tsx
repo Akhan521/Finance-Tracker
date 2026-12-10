@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { EntryRow } from '../lib/totals';
 
@@ -23,8 +24,12 @@ const rows = [
   row('c', 'upcoming', 1250, 'Phone'),
   row('d', 'upcoming', 999, 'Other day', '2026-10-19'),
 ];
-const show = (onClose = vi.fn()) =>
-  render(<DayList userId="u1" day="2026-10-18" entries={rows} onClose={onClose} />);
+const show = (onClose = vi.fn(), day = '2026-10-18') =>
+  render(
+    <MemoryRouter>
+      <DayList userId="u1" day={day} entries={rows} onClose={onClose} />
+    </MemoryRouter>,
+  );
 
 afterEach(cleanup);
 
@@ -54,9 +59,11 @@ describe('DayList', () => {
     const labels = [...baseElement.querySelectorAll('[aria-label],[title]')]
       .map((e) => `${e.getAttribute('aria-label') ?? ''} ${e.getAttribute('title') ?? ''}`)
       .join(' ');
-    expect(text.replace(/\$[\d,.]+/g, '').replace(/October 18/, '')).not.toMatch(/\d/);
+    expect(text.replace(/\$[\d,.]+/g, '').replace(/October 18/, '').replace(/Oct 18/, '')).not.toMatch(/\d/);
     expect(labels).not.toMatch(/\d/);
-    expect(`${text} ${labels}`).not.toMatch(/\b(bills?|items?|entries|due)\b.*\d|\d+\s*(bills?|items?|due)/i);
+    // The add row names a date ("due Oct 18"), not a count, so it is left out of this check.
+    const rest = text.replace('+ Add a bill due Oct 18', '');
+    expect(`${rest} ${labels}`).not.toMatch(/\b(bills?|items?|entries|due)\b.*\d|\d+\s*(bills?|items?|due)/i);
   });
 
   test('tapping a bill opens the pay sheet; closing it returns to the list', async () => {
@@ -82,16 +89,28 @@ describe('DayList', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  test('a day with nothing due says so quietly', () => {
-    render(<DayList userId="u1" day="2026-10-20" entries={rows} onClose={vi.fn()} />);
-    expect(screen.getByText('Nothing due.')).toBeTruthy();
+  test('a day with nothing due shows only the add row', () => {
+    show(vi.fn(), '2026-10-20');
+    expect(screen.queryByText('Nothing due.')).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.getByRole('link', { name: '+ Add a bill due Oct 20' }).getAttribute('href')).toBe('/bills/new?due=2026-10-20');
   });
 
   test('bill names render as text', () => {
     const { container } = render(
-      <DayList userId="u1" day="2026-10-18" entries={[row('x', 'upcoming', 100, '<i>hi</i>')]} onClose={vi.fn()} />,
+      <MemoryRouter>
+        <DayList userId="u1" day="2026-10-18" entries={[row('x', 'upcoming', 100, '<i>hi</i>')]} onClose={vi.fn()} />
+      </MemoryRouter>,
     );
     expect(container.querySelector('i')).toBeNull();
     expect(screen.getByText('<i>hi</i>')).toBeTruthy();
+  });
+
+  test('a day with bills ends with a row to add another bill due that day', () => {
+    show();
+    const add = screen.getByRole('link', { name: '+ Add a bill due Oct 18' });
+    expect(add.getAttribute('href')).toBe('/bills/new?due=2026-10-18');
+    const list = screen.getByRole('list');
+    expect(list.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

@@ -189,6 +189,14 @@ describe('Home', () => {
     expect(document.body.textContent).not.toContain('$0');
   });
 
+  test('first run: tapping a day offers to add a bill due that day', async () => {
+    m.hasBills = false;
+    m.entries = [];
+    wrap();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'October 16, nothing due' }));
+    expect(screen.getByRole('link', { name: '+ Add a bill due Oct 16' }).getAttribute('href')).toBe('/bills/new?due=2026-10-16');
+  });
+
   test('first run in the chart view shows the same prompt and no ring', async () => {
     m.hasBills = false;
     m.entries = [];

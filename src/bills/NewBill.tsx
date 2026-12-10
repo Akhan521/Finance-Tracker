@@ -1,13 +1,23 @@
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { errorMessage } from '../lib/errors';
 import { useCreateBill, useMyHousehold, useProfile, type View } from '../lib/queries';
 import BillRows from './BillRows';
 import { buildPayload, checkFields, EMPTY_FIELDS, type BillFields } from './billFields';
 import './bills.css';
 
+// A due date handed over by the calendar (?due=YYYY-MM-DD). Anything that isn't
+// a real calendar date is ignored, so the form starts empty as usual.
+function dueFromAddress(value: string | null): string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return '';
+  const [y, m, d] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d ? value : '';
+}
+
 export default function NewBill({ userId }: { userId: string }) {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const profile = useProfile(userId).data;
   const householdId = useMyHousehold(userId).data?.households?.id ?? null;
   const createBill = useCreateBill(userId);
@@ -15,7 +25,7 @@ export default function NewBill({ userId }: { userId: string }) {
   const [picked, setPicked] = useState<View>(profile?.last_view === 'mine' ? 'mine' : 'household');
   const scope: View = householdId ? picked : 'mine';
   const [name, setName] = useState('');
-  const [fields, setFields] = useState<BillFields>(EMPTY_FIELDS);
+  const [fields, setFields] = useState<BillFields>(() => ({ ...EMPTY_FIELDS, due: dueFromAddress(params.get('due')) }));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);

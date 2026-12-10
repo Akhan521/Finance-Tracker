@@ -201,6 +201,16 @@ button.day {
 }
 
 /* Day list */
+/* The add row: same look as "+ Invite someone by email" on the Household screen. */
+.day-list + .day-add {
+  margin-top: var(--space-3);
+}
+
+.day-add-row {
+  color: var(--ink);
+  text-decoration: none;
+}
+
 .day-list {
   list-style: none;
   margin: 0;

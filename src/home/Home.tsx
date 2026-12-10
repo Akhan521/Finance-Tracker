@@ -144,8 +144,12 @@ export default function Home({ userId }: { userId: string }) {
               today={today}
               entries={[]}
               emptyNote={false}
-              onSelectDay={() => {}}
+              selectedDay={selectedDay}
+              onSelectDay={setSelectedDay}
             />
+          )}
+          {mode === 'calendar' && selectedDay && (
+            <DayList userId={userId} day={selectedDay} entries={[]} onClose={() => setSelectedDay(null)} />
           )}
           <section className={mode === 'calendar' ? 'first-bill' : 'first-bill alone'}>
             <p className="first-bill-line">No bills yet.</p>

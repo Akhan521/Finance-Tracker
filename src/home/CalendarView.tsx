@@ -45,19 +45,13 @@ export default function CalendarView({
           const cls = ['day', status && `status-${status}`, isToday && 'day-today', date === selectedDay && 'day-selected']
             .filter(Boolean)
             .join(' ');
-          if (!status) {
-            return (
-              <div key={i} className={cls} aria-current={isToday ? 'date' : undefined}>
-                {n}
-              </div>
-            );
-          }
+          // Every day is tappable: a day with bills lists them, any day offers to add one.
           return (
             <button
               key={i}
               type="button"
               className={cls}
-              aria-label={`${MONTH_NAMES[month - 1]} ${n}, ${status}`}
+              aria-label={`${MONTH_NAMES[month - 1]} ${n}, ${status ?? 'nothing due'}`}
               aria-current={isToday ? 'date' : undefined}
               onClick={() => onSelectDay(date)}
             >

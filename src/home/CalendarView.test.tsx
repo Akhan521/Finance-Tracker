@@ -43,9 +43,18 @@ describe('CalendarView', () => {
     expect(container.querySelectorAll('.day-today')).toHaveLength(1);
   });
 
-  test('days without entries are not buttons', () => {
+  test('every day is a button; an empty day says nothing is due', () => {
     view();
-    expect(screen.getAllByRole('button')).toHaveLength(3);
+    expect(screen.getAllByRole('button')).toHaveLength(31);
+    const empty = screen.getByRole('button', { name: 'October 16, nothing due' });
+    expect(empty.className).not.toMatch(/status-/);
+  });
+
+  test('tapping an empty day reports its date too', async () => {
+    const onSelectDay = vi.fn();
+    view({ onSelectDay });
+    await userEvent.setup().click(screen.getByRole('button', { name: 'October 16, nothing due' }));
+    expect(onSelectDay).toHaveBeenCalledWith('2026-10-16');
   });
 
   test('tapping a day reports its date', async () => {
