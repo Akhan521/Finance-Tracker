@@ -100,6 +100,48 @@ in for them.
 - Nothing in the plan. The guess limit is Supabase's default; Turnstile
   CAPTCHA stays the fallback if abuse ever appears (D32).
 
+## V4: The app installs to the iPhone home screen, and codes work inside it
+
+**Date:** 2026-12-09 PT · **Result: pass** (four findings, fixed and rechecked
+the same evening)
+
+**What was done**
+- Aamir opened the live app in Safari on his iPhone (iOS 26), added it to the
+  home screen (with "Open as Web App" on) and used it from the icon.
+- He signed in with a code using the phone alone: send the code, switch to the
+  mail app, come back through the app switcher, enter it.
+- He closed the app fully in the app switcher and reopened it, then looked
+  around Home, the chart view, Settings, Household and New bill (with the
+  keyboard open). Last, he signed in once in Safari on his Mac.
+
+**Results**
+- **Install:** the app's own cream icon, and it opens full screen with no
+  Safari bars; nothing sits under the clock or the notch.
+- **Codes:** the app stays on the code step after switching to the mail app
+  and back, and iOS offers the code above the keyboard, so signing in is one
+  tap. An installed app keeps its own storage, so it needs its own sign-in.
+- **Staying signed in:** still signed in after a full close and reopen.
+- **No zoom** when tapping a text field. Mac Safari signs in and lands on the
+  calendar.
+
+**Findings (all fixed, deployed and rechecked on the iPhone)**
+- **Signing out left the address on that page,** so the next sign-in landed on
+  Settings (or would have landed on Delete account). While nobody is signed
+  in, the address now goes back to the front page.
+- **iOS drew the Settings gear as a colour emoji.** It now asks for the plain
+  text symbol.
+- **iOS offered to autofill a contact (Aamir's own name) into the bill title,**
+  even with autocomplete off, because the field said "name". The bill title
+  now reads "e.g. Rent" and the new household field "e.g. Home".
+- **The focus box on the bill title was heavy.** That field now shows focus as
+  a thicker blue underline.
+
+**What this changes**
+- **Keep the word "name" out of labels and placeholders of fields that are not
+  a person's name:** iOS uses it to offer contact autofill.
+- **Symbols that iOS can draw as emoji need the text-style marker (U+FE0E).**
+  The plain checkmarks the app uses are not affected.
+
 ## V5: The invite-only gate sends nothing to unknown emails
 
 **Date:** 2026-11-06 · **Result: pass**
