@@ -1,6 +1,6 @@
 # Project Snapshot
 
-**Last updated:** 2026-12-08 (end of session 27: site redeployed, production checklist and fresh-clone tests pass, live invite test passed; Task 25 under way)
+**Last updated:** 2026-12-09 (end of session 28: first-run calendar, V4 passed with four iPhone fixes, tap a day to add a bill, family invited; Task 25 household acceptance under way)
 
 Paste this whole file into a new session to pick up where we left off. The
 full reasoning behind each decision is in its own file under
@@ -17,7 +17,7 @@ are.
 > I'm building a household bill/finance tracker in this repo
 > (`~/Developer/finance-tracker`). Brainstorming is done, the design is
 > **approved** (`docs/design.md`), and the implementation plan is written
-> (`docs/plan.md`). Phase 2 is complete and live; Phase 3 (the app) is complete and the app is live (Tasks 10 to 20; D35 moved hosting to Cloudflare Workers static assets). Phase 4 is complete: Tasks 21 (daily reminders), 22 (retention and nightly upkeep), 23 (health watchdog) and 24 (weekly backups from Aamir's Mac, D37, with a tested restore) are live. Phase 5 (Task 25) is under way: the production checklist, the fresh-clone test run and a live invite test are done; V4's iPhone check and household acceptance remain. Read `docs/SNAPSHOT.md`,
+> (`docs/plan.md`). Phase 2 is complete and live; Phase 3 (the app) is complete and the app is live (Tasks 10 to 20; D35 moved hosting to Cloudflare Workers static assets). Phase 4 is complete: Tasks 21 (daily reminders), 22 (retention and nightly upkeep), 23 (health watchdog) and 24 (weekly backups from Aamir's Mac, D37, with a tested restore) are live. Phase 5 (Task 25) is under way: the production checklist, the fresh-clone test run, a live invite test and V4 (the iPhone check) are done, and the family has been invited; household acceptance and the pause watch remain. Read `docs/SNAPSHOT.md`,
 > `docs/design.md`, and `docs/plan.md`, then continue from "Next step"
 > below. Record any new decision (with trade-offs and why) as a new file
 > `docs/decisions/NNN-short-slug.md`, add it to the table in this snapshot,
@@ -816,6 +816,36 @@ not money. Core needs:
     member, put live back exactly as before.
   - **GitHub ran the daily health check about 9 hours late;** it passed.
   - Two commits (one docs, this snapshot).
+  - **Later that night: the first-run calendar.** Aamir compared mockups and
+    picked A4: a new account sees this month's grid with today ringed, then
+    "No bills yet.", a short hint and the Add your first bill button; no
+    totals until there's a bill. Built test-first, checked at 390 px as a
+    fresh local account, committed, pushed and deployed (Aamir).
+- **Session 28 (2026-12-09):**
+  - **V4 passed on Aamir's iPhone (iOS 26).** The app installs to the home
+    screen and opens full screen; code sign-in works on the phone alone
+    (the code step survives switching to Mail, and iOS offers the code); the
+    session survives a full close. Mac Safari signs in too.
+  - **Four iPhone findings, fixed, deployed and rechecked:** signing out
+    left the address on that page, so the next sign-in landed on Settings
+    (or Delete account), now it always lands on Home; the gear was a colour
+    emoji; iOS offered to autofill a contact into the bill title because it
+    said "name" (now "e.g. Rent", and "e.g. Home" for a new household); the
+    bill title's focus box was heavy (now a blue underline).
+  - **Tap a day to add a bill** (Aamir asked; mockups, he picked B and D):
+    every day is tappable; the day's sheet lists its bills, then "+ Add a
+    bill due Dec 14", which opens New bill with that date; an empty day
+    shows only that row. Live and checked on the iPhone.
+  - **CI caught a slow test:** a Settings test typing 41 characters passed
+    its 5-second limit on a slow runner; it now pastes them.
+  - **The family is invited:** Aamir's parents, brother and sister, from the
+    Household screen (all four pending, none failed). Aamir texts them the
+    app link and steps himself; his parents become owners after they join.
+    The household stays "Home", and "Test rent" stays archived.
+  - **GitHub's scheduled health run keeps coming 6 to 12.5 hours late,** and
+    the Dec 9 run hadn't appeared 12 hours on. The jobs themselves ran fine.
+  - Five commits plus this snapshot; three deploys (by Aamir), each checked
+    from outside.
 - **Mockups:** stored locally in `.superpowers/brainstorm/` (git-ignored, not
   pushed). The final picks are `minimal-v1.html` (layout), `pastel-v1.html`
   (theme, calendar, and donut A), and `screens-v1.html` + `screens-v2.html`
@@ -1210,14 +1240,15 @@ and the invite details.
 - **The export and delete flows:** account deletion is typed `DELETE`;
   household deletion types the household's name.
 - **Polish-pass list (not urgent):**
-  - First-run Home should show an empty calendar, not hide the grid.
-  - The pay sheet pre-fills the bill's usual amount; the entry's own amount
-    is probably better when they differ.
+  - Done: the first-run calendar (session 27) and the pay sheet's own
+    amount (Dec 3).
   - Deploy script: run prompt-marker detection on raw output; the local
     preview and a deploy must not run at the same time.
   - The same zero-rows `no_access` check for older writes.
-  - Touch targets under 44 px; Archived bills title slightly off centre;
-    `OfflineBanner` live region.
+  - Touch targets under 44 px (the Home top bar is done); Archived bills
+    title slightly off centre; `OfflineBanner` live region.
+  - A second daily trigger for the health check (GitHub runs it hours late
+    and may skip a day): one line, no secrets.
 - **Still open for Aamir:** the per-inviter invite cap.
 
 **New calls from session 21 (not yet reviewed by Aamir, except where noted):**
@@ -1311,6 +1342,17 @@ and the invite details.
 - **A fresh-clone run gets its own local project name,** so `db reset` there
   can't touch the main local data.
 
+**New calls from session 28 (not yet reviewed by Aamir, except where noted):**
+- **Signed out always means the front page,** whatever page the sign-out
+  happened on.
+- **No "name" in labels or placeholders of fields that are not a person's
+  name** (iOS offers contact autofill), and symbols iOS may draw as emoji
+  get the text-style marker.
+- **Past days offer "Add a bill" too,** matching +; a past date makes this
+  month's entry overdue until marked paid.
+- **Invites stay email-based** (Aamir asked about a link): a shareable link
+  would let anyone it's forwarded to join. Aamir texts the app link himself.
+
 Any new calls go in a fresh list here.
 
 ## Ruled out (and why)
@@ -1345,20 +1387,20 @@ None. Everything needed to plan the build is decided.
 
 ## Next step
 
-1. **Phase 5, Task 25, what's left:** V4 (below), then Aamir's call on the
-   polish list first or the family first (Claude leans family first), then
-   household acceptance (step 3) and the 3-week pause watch (D31). Every
-   future app deploy: Aamir runs `npm run deploy -- --check` then
-   `npm run deploy` in his own Terminal.
+1. **Household acceptance (Task 25 step 3):** the family signs in (invites
+   expire Dec 16; resend from Household if needed); Aamir makes his parents
+   owners; the parents turn on Household bills reminders; the real bills go
+   in. For a week, reminder emails should arrive around 8 AM PT and stop
+   once a bill is paid; this is the first real-bill test of reminders.
+   Claude can check joins on live (counts and roles only). Then the 3-week
+   pause watch (D31) and "Mark v1 live". Every app deploy: Aamir runs
+   `npm run deploy -- --check` then `npm run deploy` in his own Terminal.
 2. **Check the first unattended backup** after Sunday, Dec 13, 10:00 AM PT:
    the log (`~/Library/Logs/bills-weekly-backup.log`), a new `backup` row in
    `job_runs`, and the health run's `last_backup_ok_at`.
 3. **Watch the daily health Action.** A failure email from GitHub means
    look right away.
-4. **V4: the iPhone install check,** whenever Aamir has his iPhone and a
-   free Cloudflare account. The app is deployed once, added to the home
-   screen, and a sign-in code is used inside it.
-5. **Ask before every commit and every push.** About 7 commits per
+4. **Ask before every commit and every push.** About 7 commits per
    session, or whatever cap Aamir sets for the day.
 
 ## Working conventions
