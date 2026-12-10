@@ -202,7 +202,9 @@ describe('Settings', () => {
     await u.type(input, '   ');
     expect(save.disabled).toBe(true);
     await u.clear(input);
-    await u.type(input, 'x'.repeat(41));
+    // Pasted, not typed: 41 single keystrokes made this test slow enough to time out on CI.
+    await u.paste('x'.repeat(41));
+    expect(input.value).toBe('x'.repeat(41));
     expect(save.disabled).toBe(true);
     expect(within(dialog).getByText('Please keep your name to 40 characters or fewer.')).toBeTruthy();
     await u.clear(input);
@@ -439,7 +441,9 @@ describe('Settings', () => {
       expect(input.getAttribute('placeholder')).toBe('e.g. Home');
       const create = within(dialog).getByRole('button', { name: 'Create' }) as HTMLButtonElement;
       expect(create.disabled).toBe(true);
-      await u.type(input, 'x'.repeat(41));
+      await u.click(input);
+      await u.paste('x'.repeat(41)); // pasted, not typed, to keep the test fast on CI
+      expect((input as HTMLInputElement).value).toBe('x'.repeat(41));
       expect(create.disabled).toBe(true);
       await u.clear(input);
       await u.type(input, '  The Khans ');
