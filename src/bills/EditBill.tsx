@@ -170,8 +170,8 @@ function EditForm({ userId, bill }: { userId: string; bill: BillDetail }) {
 
       <input
         className="bill-title"
-        aria-label="Bill name"
-        placeholder="Bill name"
+        aria-label="Bill"
+        placeholder="e.g. Rent"
         autoComplete="off"
         maxLength={60}
         value={name}

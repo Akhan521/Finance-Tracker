@@ -115,7 +115,8 @@ export default function Home({ userId }: { userId: string }) {
             +
           </Link>
           <Link to="/settings" aria-label="Settings" className="icon-link small">
-            ⚙
+            {/* U+FE0E: the plain text gear; without it iOS draws a colour emoji. */}
+            {'\u2699\uFE0E'}
           </Link>
         </nav>
       </header>

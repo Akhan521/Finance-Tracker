@@ -434,7 +434,9 @@ describe('Settings', () => {
       const dialog = screen.getByRole('dialog');
       expect(within(dialog).getByText('Time zone: Los Angeles (Pacific Time)')).toBeTruthy();
       expect(within(dialog).getByText('Bills in this household follow this time zone.')).toBeTruthy();
-      const input = within(dialog).getByRole('textbox', { name: 'Household name' });
+      const input = within(dialog).getByRole('textbox', { name: 'New household' });
+      // No "name" for iOS to autofill a contact into.
+      expect(input.getAttribute('placeholder')).toBe('e.g. Home');
       const create = within(dialog).getByRole('button', { name: 'Create' }) as HTMLButtonElement;
       expect(create.disabled).toBe(true);
       await u.type(input, 'x'.repeat(41));
@@ -461,7 +463,7 @@ describe('Settings', () => {
       await u.click(screen.getByRole('button', { name: /Create household/ }));
       const dialog = screen.getByRole('dialog');
       expect(within(dialog).getByText('Time zone: Paris (Central European Time)')).toBeTruthy();
-      await u.type(within(dialog).getByRole('textbox', { name: 'Household name' }), 'Home');
+      await u.type(within(dialog).getByRole('textbox', { name: 'New household' }), 'Home');
       await u.click(within(dialog).getByRole('button', { name: 'Create' }));
       expect(m.create).toHaveBeenCalledWith({ name: 'Home', timeZone: 'Europe/Paris' });
     });
@@ -472,7 +474,7 @@ describe('Settings', () => {
       wrap();
       await u.click(screen.getByRole('button', { name: /Create household/ }));
       const dialog = screen.getByRole('dialog');
-      await u.type(within(dialog).getByRole('textbox', { name: 'Household name' }), 'Home');
+      await u.type(within(dialog).getByRole('textbox', { name: 'New household' }), 'Home');
       await u.click(within(dialog).getByRole('button', { name: 'Create' }));
       await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe("That time zone isn't recognised."));
     });
@@ -483,7 +485,7 @@ describe('Settings', () => {
       wrap();
       await u.click(screen.getByRole('button', { name: /Create household/ }));
       const dialog = screen.getByRole('dialog');
-      await u.type(within(dialog).getByRole('textbox', { name: 'Household name' }), 'Home');
+      await u.type(within(dialog).getByRole('textbox', { name: 'New household' }), 'Home');
       await u.click(within(dialog).getByRole('button', { name: 'Create' }));
       await waitFor(() => expect(within(dialog).getByRole('alert')).toBeTruthy());
       expect(within(dialog).getByRole('alert').textContent).not.toMatch(/already_in_household/);

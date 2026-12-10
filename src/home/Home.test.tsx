@@ -205,6 +205,8 @@ describe('Home', () => {
     wrap();
     expect(screen.getByRole('link', { name: 'Add a bill' }).getAttribute('href')).toBe('/bills/new');
     expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings');
+    // U+FE0E asks for the plain text gear; without it iOS draws a colour emoji.
+    expect(screen.getByRole('link', { name: 'Settings' }).textContent).toBe('\u2699\uFE0E');
   });
 
   test('while entries load, shows no empty-month note and no zero totals', () => {

@@ -63,7 +63,7 @@ async function pickCategory(u: U, name: string) {
   await u.click(screen.getByRole('button', { name: new RegExp(`^${name}`) }));
 }
 async function fillValid(u: U) {
-  await u.type(screen.getByLabelText('Bill name'), '  Rent ');
+  await u.type(screen.getByLabelText('Bill'), '  Rent ');
   await setAmount(u, '$1,980');
   await setDue(u, '2026-12-01');
   await pickCategory(u, 'Housing');
@@ -84,7 +84,7 @@ describe('NewBill', () => {
     const u = user();
     wrap();
     expect(save().disabled).toBe(true);
-    await u.type(screen.getByLabelText('Bill name'), 'Rent');
+    await u.type(screen.getByLabelText('Bill'), 'Rent');
     expect(save().disabled).toBe(true);
     await setAmount(u, '1980');
     expect(save().disabled).toBe(true);
@@ -189,7 +189,7 @@ describe('NewBill', () => {
     const u = user();
     wrap();
     await u.click(screen.getByRole('button', { name: 'Just mine' }));
-    await u.type(screen.getByLabelText('Bill name'), 'Gym');
+    await u.type(screen.getByLabelText('Bill'), 'Gym');
     await setAmount(u, '30');
     await u.click(row('Due'));
     await u.type(screen.getByLabelText('Due date'), '2026-12-02');
@@ -301,16 +301,16 @@ describe('NewBill', () => {
     wrap();
     await fillValid(u);
     expect(save().disabled).toBe(false);
-    fireEvent.change(screen.getByLabelText('Bill name'), { target: { value: 'x'.repeat(61) } });
+    fireEvent.change(screen.getByLabelText('Bill'), { target: { value: 'x'.repeat(61) } });
     expect(save().disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('Bill name'), { target: { value: 'x'.repeat(60) } });
+    fireEvent.change(screen.getByLabelText('Bill'), { target: { value: 'x'.repeat(60) } });
     expect(save().disabled).toBe(false);
   });
 
   test('inputs carry the real length limits', async () => {
     const u = user();
     wrap();
-    expect(screen.getByLabelText('Bill name').getAttribute('maxlength')).toBe('60');
+    expect(screen.getByLabelText('Bill').getAttribute('maxlength')).toBe('60');
     await u.click(row('More details'));
     expect(screen.getByLabelText('Nickname').getAttribute('maxlength')).toBe('40');
     expect(screen.getByLabelText('Last 4 digits').getAttribute('maxlength')).toBe('4');
@@ -361,5 +361,12 @@ describe('NewBill', () => {
     const input = screen.getByLabelText('Amount');
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(input.getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id);
+  });
+
+  test('the bill title gives iOS no "name" to autofill a contact into', () => {
+    wrap();
+    const title = screen.getByLabelText('Bill');
+    expect(title.getAttribute('placeholder')).toBe('e.g. Rent');
+    expect(`${title.getAttribute('aria-label')} ${title.getAttribute('placeholder')} ${title.getAttribute('name') ?? ''}`).not.toMatch(/name/i);
   });
 });

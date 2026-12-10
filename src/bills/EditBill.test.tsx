@@ -70,7 +70,7 @@ describe('EditBill', () => {
     wrap();
     expect(screen.queryByRole('button', { name: 'Household' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Just mine' })).toBeNull();
-    expect((screen.getByLabelText('Bill name') as HTMLInputElement).value).toBe('Electric');
+    expect((screen.getByLabelText('Bill') as HTMLInputElement).value).toBe('Electric');
     expect(screen.getByRole('heading', { name: 'History' })).toBeTruthy();
   });
 
@@ -99,7 +99,7 @@ describe('EditBill', () => {
     const u = userEvent.setup();
     wrap();
     expect(save().disabled).toBe(true);
-    const name = screen.getByLabelText('Bill name');
+    const name = screen.getByLabelText('Bill');
     await u.clear(name);
     await u.type(name, 'Power');
     expect(save().disabled).toBe(false);
@@ -111,7 +111,7 @@ describe('EditBill', () => {
   test('Save is disabled when the name is emptied', async () => {
     const u = userEvent.setup();
     wrap();
-    await u.clear(screen.getByLabelText('Bill name'));
+    await u.clear(screen.getByLabelText('Bill'));
     expect(save().disabled).toBe(true);
   });
 
@@ -221,7 +221,7 @@ describe('EditBill top bar and names', () => {
     const u = user();
     wrap();
     expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
-    await u.type(screen.getByLabelText('Bill name'), 'x');
+    await u.type(screen.getByLabelText('Bill'), 'x');
     expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
     await u.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(await screen.findByText('home')).toBeTruthy();

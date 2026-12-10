@@ -411,8 +411,9 @@ export default function Settings({ userId }: { userId: string }) {
             <input
               className="field-input"
               type="text"
-              aria-label="Household name"
-              placeholder="Household name"
+              aria-label="New household"
+              placeholder="e.g. Home"
+              autoComplete="off"
               value={hhName}
               onChange={(e) => setHhName(e.target.value)}
             />

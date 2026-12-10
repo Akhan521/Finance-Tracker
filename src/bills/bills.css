@@ -45,6 +45,16 @@
   border-radius: 0;
 }
 
+/* No "name" in this field's label or placeholder: iOS reads them and offers to
+   autofill a contact, even with autocomplete off. Focus shows as a thicker blue
+   underline: iOS always shows focus on text fields, and the global box outline
+   looked heavy here. The padding drops by 1px so nothing shifts. */
+.bill-title:focus-visible {
+  outline: none;
+  border-bottom: 2px solid var(--focus);
+  padding-bottom: calc(var(--space-2) - 1px);
+}
+
 .bill-title::placeholder {
   color: var(--muted);
   opacity: 0.8;
