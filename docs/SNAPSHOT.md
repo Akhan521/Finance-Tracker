@@ -1,6 +1,6 @@
 # Project Snapshot
 
-**Last updated:** 2026-12-09 (end of session 28: first-run calendar, V4 passed with four iPhone fixes, tap a day to add a bill, family invited; Task 25 household acceptance under way)
+**Last updated:** 2026-12-13 (session 29 check-in: the first unattended weekly backup ran; two of four family members have joined; Task 25 household acceptance under way)
 
 Paste this whole file into a new session to pick up where we left off. The
 full reasoning behind each decision is in its own file under
@@ -846,6 +846,18 @@ not money. Core needs:
     the Dec 9 run hadn't appeared 12 hours on. The jobs themselves ran fine.
   - Five commits plus this snapshot; three deploys (by Aamir), each checked
     from outside.
+- **Session 29 (2026-12-13, a check-in):**
+  - **The first unattended weekly backup ran on schedule** (Sunday 10:00 AM
+    PT): every step ok, logged in `job_runs`, no Backblaze cache left. The
+    weekly backup is now proven end to end without anyone at the Mac.
+  - **Two of the four family members have joined** (Aamir's mother and
+    brother, as members); the other two invites are still pending (they
+    expire Dec 16). No one has turned on household reminders yet, and there
+    are no household bills yet.
+  - **Upkeep and reminders ran ok every day;** no reminder was due yet.
+  - **GitHub now starts the daily health check 13.5 to 15.6 hours late,**
+    every day, but it hasn't skipped one; each run was green.
+  - No code changes; this snapshot only.
 - **Mockups:** stored locally in `.superpowers/brainstorm/` (git-ignored, not
   pushed). The final picks are `minimal-v1.html` (layout), `pastel-v1.html`
   (theme, calendar, and donut A), and `screens-v1.html` + `screens-v2.html`
@@ -1387,17 +1399,17 @@ None. Everything needed to plan the build is decided.
 
 ## Next step
 
-1. **Household acceptance (Task 25 step 3):** the family signs in (invites
-   expire Dec 16; resend from Household if needed); Aamir makes his parents
-   owners; the parents turn on Household bills reminders; the real bills go
-   in. For a week, reminder emails should arrive around 8 AM PT and stop
+1. **Household acceptance (Task 25 step 3):** Aamir makes his mother an
+   owner now; his father and sister still need to sign in (invites expire
+   Dec 16, about 9:40 PM PT; resend from Household if needed), then his
+   father becomes an owner too; the parents turn on Household bills
+   reminders; the real bills go in. For a week, reminder emails should arrive around 8 AM PT and stop
    once a bill is paid; this is the first real-bill test of reminders.
    Claude can check joins on live (counts and roles only). Then the 3-week
    pause watch (D31) and "Mark v1 live". Every app deploy: Aamir runs
    `npm run deploy -- --check` then `npm run deploy` in his own Terminal.
-2. **Check the first unattended backup** after Sunday, Dec 13, 10:00 AM PT:
-   the log (`~/Library/Logs/bills-weekly-backup.log`), a new `backup` row in
-   `job_runs`, and the health run's `last_backup_ok_at`.
+2. **Backups need nothing,** unless the watchdog emails (10 days without
+   one). The log is `~/Library/Logs/bills-weekly-backup.log`.
 3. **Watch the daily health Action.** A failure email from GitHub means
    look right away.
 4. **Ask before every commit and every push.** About 7 commits per
