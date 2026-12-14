@@ -1,6 +1,6 @@
 # Project Snapshot
 
-**Last updated:** 2026-12-13 (session 29 check-in: the first unattended weekly backup ran; two of four family members have joined; Task 25 household acceptance under way)
+**Last updated:** 2026-12-14 (session 29: the first unattended weekly backup ran; two of four family members have joined; every control now has a 44 px tap area; a live reminder email test is set for Dec 15)
 
 Paste this whole file into a new session to pick up where we left off. The
 full reasoning behind each decision is in its own file under
@@ -857,7 +857,33 @@ not money. Core needs:
   - **Upkeep and reminders ran ok every day;** no reminder was due yet.
   - **GitHub now starts the daily health check 13.5 to 15.6 hours late,**
     every day, but it hasn't skipped one; each run was green.
-  - No code changes; this snapshot only.
+  - **Dec 14: Aamir made his mother an owner.**
+  - **A live reminder email test is set up** (Aamir asked; Claude added it in
+    his browser): a one-time $1 personal bill, "Reminder check", due Dec 16.
+    The 8 AM PT run on Dec 15 should send the first real reminder email;
+    then Claude marks it paid (the first live pay-sheet use) and archives it.
+  - **Tap-target sweep** at 390 px (Claude measured every screen): month
+    arrows, view and scope toggles, calendar days, reminder switches, the
+    quiet text buttons, Archive bill and the pay sheet's title and date were
+    under 44 px. Now every control has a 44 px tap area (mostly invisible,
+    so nothing looks different); the view toggles are 44 px wide with the
+    month title's side padding removed so September still fits. Page titles
+    sit in the true centre (four were 20 to 35 px off), and the offline
+    banner's live region stays on the page so screen readers announce it.
+    Deployed (Aamir) and checked on his iPhone after one restart.
+  - **The second daily health trigger is skipped** (Aamir): the 26-hour and
+    10-day windows absorb GitHub's lateness; add it only if GitHub ever
+    skips a day.
+  - **`npm audit` reviewed: nothing actionable.** All 9 findings are in
+    build and deploy tools, none ship in the app, and none can be reached
+    here (Windows-only `cross-spawn`; `ws` only in `wrangler dev`, which is
+    never run; the PWA plugin's `glob`/`minimatch` only see our own
+    patterns; `terser` source maps of a public repo). `npm audit fix` would
+    move Wrangler 4.156 to 4.173 and add 32 packages, so the Wrangler upgrade
+    waits for its own careful session (the deploy script guards Wrangler's
+    environment and AI-agent detection). The PWA findings' only "fix" is a
+    major downgrade; wait for upstream.
+  - Three commits plus this snapshot.
 - **Mockups:** stored locally in `.superpowers/brainstorm/` (git-ignored, not
   pushed). The final picks are `minimal-v1.html` (layout), `pastel-v1.html`
   (theme, calendar, and donut A), and `screens-v1.html` + `screens-v2.html`
@@ -1257,10 +1283,11 @@ and the invite details.
   - Deploy script: run prompt-marker detection on raw output; the local
     preview and a deploy must not run at the same time.
   - The same zero-rows `no_access` check for older writes.
-  - Touch targets under 44 px (the Home top bar is done); Archived bills
-    title slightly off centre; `OfflineBanner` live region.
-  - A second daily trigger for the health check (GitHub runs it hours late
-    and may skip a day): one line, no secrets.
+  - Done in session 29: tap targets, the off-centre titles and the offline
+    banner's live region.
+  - A second daily trigger for the health check: skipped (Aamir); only if
+    GitHub skips a day.
+  - The Wrangler upgrade (4.156 to 4.173+), in its own reviewed session.
 - **Still open for Aamir:** the per-inviter invite cap.
 
 **New calls from session 21 (not yet reviewed by Aamir, except where noted):**
@@ -1287,7 +1314,13 @@ and the invite details.
 - **Polish-pass addition (session 27):** `health_check` is executable by
   `service_role` too (its default grant was never revoked); harmless, since
   that key can do anything anyway and the function still needs the token.
-  Revoke it in the next migration that touches the function.
+  Revoke it in the next migration that touches the function (session 29:
+  still the plan; needs an opus review and a live push).
+- **Security tidy-up to do sometime (session 29):** make the invite
+  function's `APP_URL` check as strict as `daily`'s (it would accept a
+  non-https look-alike such as `http://localhost.evil.com`). Only someone who
+  can set function secrets could cause it, so it guards against a
+  misconfiguration; needs an opus review and an invite redeploy.
 
 **New calls from session 22 (not yet reviewed by Aamir, except where noted):**
 - **Automatically expose new tables: off on live** (Aamir).
@@ -1399,20 +1432,23 @@ None. Everything needed to plan the build is decided.
 
 ## Next step
 
-1. **Household acceptance (Task 25 step 3):** Aamir makes his mother an
-   owner now; his father and sister still need to sign in (invites expire
-   Dec 16, about 9:40 PM PT; resend from Household if needed), then his
-   father becomes an owner too; the parents turn on Household bills
-   reminders; the real bills go in. For a week, reminder emails should arrive around 8 AM PT and stop
-   once a bill is paid; this is the first real-bill test of reminders.
+1. **Household acceptance (Task 25 step 3):** Aamir's mother is an owner;
+   his father and sister still need to sign in (invites expire Dec 16,
+   about 9:40 PM PT; resend from Household if needed), then his father
+   becomes an owner too; the parents turn on Household bills reminders; the
+   real bills go in. For a week, reminder emails should arrive around 8 AM
+   PT and stop once a bill is paid.
    Claude can check joins on live (counts and roles only). Then the 3-week
    pause watch (D31) and "Mark v1 live". Every app deploy: Aamir runs
    `npm run deploy -- --check` then `npm run deploy` in his own Terminal.
-2. **Backups need nothing,** unless the watchdog emails (10 days without
+2. **Finish the reminder email test (Dec 15, about 8 AM PT):** check the
+   run and the email, mark "Reminder check" paid in Aamir's browser, then
+   archive it.
+3. **Backups need nothing,** unless the watchdog emails (10 days without
    one). The log is `~/Library/Logs/bills-weekly-backup.log`.
-3. **Watch the daily health Action.** A failure email from GitHub means
+4. **Watch the daily health Action.** A failure email from GitHub means
    look right away.
-4. **Ask before every commit and every push.** About 7 commits per
+5. **Ask before every commit and every push.** About 7 commits per
    session, or whatever cap Aamir sets for the day.
 
 ## Working conventions
