@@ -1,8 +1,18 @@
 /* New bill: a big title, soft grouped rows, simple sheets. */
+/* Three columns (back or cancel, title, spacer or save), so the title sits in
+   the true centre whatever the sides hold. */
 .new-bill-bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
+}
+
+.new-bill-bar > :first-child {
+  justify-self: start;
+}
+
+.new-bill-bar > :last-child {
+  justify-self: end;
 }
 
 .bar-title {
@@ -68,6 +78,7 @@
 }
 
 .new-bill-seg button {
+  position: relative;
   flex: 1;
   min-height: 36px;
   font: inherit;
@@ -77,6 +88,13 @@
   border: 0;
   border-radius: 8px;
   cursor: pointer;
+}
+
+/* Invisible tap area: Apple asks for 44 x 44 px; the look stays the same. */
+.new-bill-seg button::before {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
 }
 
 .new-bill-seg button.on {

@@ -1,8 +1,16 @@
 /* Pay sheet: big amount, quiet grey notes, Settings-style rows. */
 .pay-title {
+  position: relative;
   color: var(--ink);
   text-decoration: none;
   overflow-wrap: anywhere;
+}
+
+/* Invisible tap area: Apple asks for 44 x 44 px; the look stays the same. */
+.pay-title::before {
+  content: '';
+  position: absolute;
+  inset: -12px -4px;
 }
 
 .pay-title:hover {
@@ -79,6 +87,7 @@
 
 .pay-figure,
 .pay-date {
+  min-height: 44px;
   min-width: 0;
   max-width: 55%;
   padding: 6px 8px;
@@ -123,6 +132,10 @@
 }
 
 .pay-link-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
   flex: none;
   padding: 6px 4px;
   font: inherit;
