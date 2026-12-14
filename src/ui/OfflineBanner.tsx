@@ -15,10 +15,12 @@ export default function OfflineBanner() {
     };
   }, []);
 
-  if (!offline) return null;
+  // The live region stays on the page and only its text changes: screen readers
+  // often stay silent about a region that arrives already filled in. No status
+  // role, so it never clashes with the app's own loading message.
   return (
-    <p role="status" className="offline-banner">
-      You're offline. Changes will need a connection.
-    </p>
+    <div aria-live="polite" aria-atomic="true">
+      {offline && <p className="offline-banner">You're offline. Changes will need a connection.</p>}
+    </div>
   );
 }
