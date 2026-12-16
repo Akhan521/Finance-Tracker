@@ -222,3 +222,33 @@ the same evening)
   disaster runs the newest Auth, so only local rehearsals need the step.
 - **Backups, the restore and the alarm are proven end to end.** A missed
   backup turns the health check red after 10 days.
+
+## First live reminder email, pay sheet and archive (Task 25)
+
+**Date:** 2026-12-15 PT · **Result: pass**
+
+**What was done**
+- On Dec 14, Claude added a one-time $1 personal bill, "Reminder check", due
+  Dec 16, from Aamir's signed-in browser by tapping the 16th on the calendar.
+  Aamir's "My bills" reminders were on with the first reminder 7 days ahead.
+- The scheduled 8 AM PT reminder run on Dec 15 was left to send it. Claude
+  checked the run on live and found the email in Aamir's inbox (searching
+  only for the Bills sender), then marked the bill paid on the live pay sheet
+  and archived it.
+
+**Results**
+- **The run sent one email with no failures** and recorded one "coming up"
+  reminder for the bill.
+- **The email arrived at 8:00 AM PT** in the inbox (not spam), from "Bills":
+  subject "Bills: 1 reminder for today", body "Due Dec 16: Reminder check,
+  $1", the app's link, and "Turn reminders off in Settings."
+- **Marking it paid** turned the day sage, moved the totals to $1 paid and $0
+  left, and recorded the payment with the date and Aamir's name.
+- **Archiving it** removed it from the calendar (restorable under Archived
+  bills). Archived and paid, it sent no due-day email the next day.
+
+**What this changes**
+- **The core loop is proven on live:** add a bill, get a reminder email, mark
+  it paid. Household bills follow the same path once the household reminders
+  are turned on.
+

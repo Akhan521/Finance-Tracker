@@ -1,6 +1,6 @@
 # Project Snapshot
 
-**Last updated:** 2026-12-14 (session 29: the first unattended weekly backup ran; two of four family members have joined; every control now has a 44 px tap area; a live reminder email test is set for Dec 15)
+**Last updated:** 2026-12-15 (session 29: the first unattended weekly backup ran; the first live reminder email arrived and the pay sheet was used live; two of four family members have joined; every control now has a 44 px tap area)
 
 Paste this whole file into a new session to pick up where we left off. The
 full reasoning behind each decision is in its own file under
@@ -840,7 +840,8 @@ not money. Core needs:
     its 5-second limit on a slow runner; it now pastes them.
   - **The family is invited:** Aamir's parents, brother and sister, from the
     Household screen (all four pending, none failed). Aamir texts them the
-    app link and steps himself; his parents become owners after they join.
+    app link and steps himself; his parents become owners after they join
+    (changed Dec 15: only his mother becomes an owner).
     The household stays "Home", and "Test rent" stays archived.
   - **GitHub's scheduled health run keeps coming 6 to 12.5 hours late,** and
     the Dec 9 run hadn't appeared 12 hours on. The jobs themselves ran fine.
@@ -858,10 +859,15 @@ not money. Core needs:
   - **GitHub now starts the daily health check 13.5 to 15.6 hours late,**
     every day, but it hasn't skipped one; each run was green.
   - **Dec 14: Aamir made his mother an owner.**
-  - **A live reminder email test is set up** (Aamir asked; Claude added it in
-    his browser): a one-time $1 personal bill, "Reminder check", due Dec 16.
-    The 8 AM PT run on Dec 15 should send the first real reminder email;
-    then Claude marks it paid (the first live pay-sheet use) and archives it.
+  - **The first live reminder email arrived** (Aamir asked; Claude ran it in
+    his browser): a one-time $1 personal bill, "Reminder check", due Dec 16,
+    added Dec 14. The Dec 15 8 AM PT run sent one email (0 failures), which
+    landed in Aamir's Inbox at 8:00 AM PT, short and plain, with the app link
+    and how to turn reminders off. Claude then marked it paid on the live pay
+    sheet and archived it (both firsts on live), so no due-day email went
+    out. Recorded in `verify-early.md`.
+  - **Owners: Aamir and his mother only** (Aamir, Dec 15); his father stays
+    a member.
   - **Tap-target sweep** at 390 px (Claude measured every screen): month
     arrows, view and scope toggles, calendar days, reminder switches, the
     quiet text buttons, Archive bill and the pay sheet's title and date were
@@ -1432,23 +1438,20 @@ None. Everything needed to plan the build is decided.
 
 ## Next step
 
-1. **Household acceptance (Task 25 step 3):** Aamir's mother is an owner;
-   his father and sister still need to sign in (invites expire Dec 16,
-   about 9:40 PM PT; resend from Household if needed), then his father
-   becomes an owner too; the parents turn on Household bills reminders; the
-   real bills go in. For a week, reminder emails should arrive around 8 AM
-   PT and stop once a bill is paid.
+1. **Household acceptance (Task 25 step 3):** Aamir and his mother are the
+   owners (his father stays a member); his father and sister still need to
+   sign in (invites expire Dec 16, about 9:40 PM PT; resend from Household
+   if needed); the parents turn on Household bills reminders; the real
+   bills go in. For a week, reminder emails should arrive around 8 AM PT and
+   stop once a bill is paid (the email itself is proven, Dec 15).
    Claude can check joins on live (counts and roles only). Then the 3-week
    pause watch (D31) and "Mark v1 live". Every app deploy: Aamir runs
    `npm run deploy -- --check` then `npm run deploy` in his own Terminal.
-2. **Finish the reminder email test (Dec 15, about 8 AM PT):** check the
-   run and the email, mark "Reminder check" paid in Aamir's browser, then
-   archive it.
-3. **Backups need nothing,** unless the watchdog emails (10 days without
+2. **Backups need nothing,** unless the watchdog emails (10 days without
    one). The log is `~/Library/Logs/bills-weekly-backup.log`.
-4. **Watch the daily health Action.** A failure email from GitHub means
+3. **Watch the daily health Action.** A failure email from GitHub means
    look right away.
-5. **Ask before every commit and every push.** About 7 commits per
+4. **Ask before every commit and every push.** About 7 commits per
    session, or whatever cap Aamir sets for the day.
 
 ## Working conventions
