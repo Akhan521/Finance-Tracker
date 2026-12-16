@@ -868,6 +868,11 @@ not money. Core needs:
     out. Recorded in `verify-early.md`.
   - **Owners: Aamir and his mother only** (Aamir, Dec 15); his father stays
     a member.
+  - **The invite function now uses the strict app-address check** (Aamir
+    asked): shared rule, opus review approved, `invite` v5 deployed by Claude
+    with Aamir's go-ahead; outside checks passed (401 without sign-in, CORS
+    only from the app), and a test invite to an alias of Aamir's arrived in
+    his inbox with the right link, then was cancelled.
   - **Tap-target sweep** at 390 px (Claude measured every screen): month
     arrows, view and scope toggles, calendar days, reminder switches, the
     quiet text buttons, Archive bill and the pay sheet's title and date were
@@ -1322,11 +1327,11 @@ and the invite details.
   that key can do anything anyway and the function still needs the token.
   Revoke it in the next migration that touches the function (session 29:
   still the plan; needs an opus review and a live push).
-- **Security tidy-up to do sometime (session 29):** make the invite
-  function's `APP_URL` check as strict as `daily`'s (it would accept a
-  non-https look-alike such as `http://localhost.evil.com`). Only someone who
-  can set function secrets could cause it, so it guards against a
-  misconfiguration; needs an opus review and an invite redeploy.
+- **Done (session 29, Dec 15):** the invite function's `APP_URL` check is
+  as strict as `daily`'s. The rule lives in `_shared/app-url.ts`; `daily`
+  keeps its deployed copy, and a test pins both to the same text. Opus
+  review approved; `invite` v5 deployed and proven with a real invite email
+  to an alias of Aamir's (then cancelled).
 
 **New calls from session 22 (not yet reviewed by Aamir, except where noted):**
 - **Automatically expose new tables: off on live** (Aamir).
