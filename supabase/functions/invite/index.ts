@@ -5,6 +5,7 @@
 // body. The invite row is inserted AS THE CALLER, so RLS and the table's
 // trigger decide who may invite and the limits. Then the invitee is emailed.
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0'
+import { appUrlOk } from '../_shared/app-url.ts'
 import { sendEmail } from '../_shared/email.ts'
 import { corsHeaders as cors } from './cors.ts'
 import { resolvePublicKeys } from './keys.ts'
@@ -13,9 +14,6 @@ import { resolvePublicKeys } from './keys.ts'
 // must be exactly the one the mailer delivers to, so nothing the mailer would
 // parse (commas, angle brackets, quotes, comments, line breaks) gets through.
 const EMAIL_SHAPE = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/
-
-// The link in the email: https, or plain http only for the local stack.
-const APP_URL_OK = /^(https:\/\/|http:\/\/localhost\b|http:\/\/127\.0\.0\.1\b)\S*$/
 
 // One line of plain text: control characters and runs of whitespace become one space.
 const oneLine = (s: string) => s.replace(/[\p{Cc}\s]+/gu, ' ').trim()
@@ -56,7 +54,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const uid = who.user.id
 
   const appUrl = Deno.env.get('APP_URL') ?? ''
-  if (!APP_URL_OK.test(appUrl)) {
+  // The link in the email: https, or plain http only for the local stack.
+  if (!appUrlOk(appUrl)) {
     console.error('invite: APP_URL is missing or invalid')
     return json(req, 500, { error: 'server_error' })
   }
