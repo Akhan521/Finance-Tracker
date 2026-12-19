@@ -1,15 +1,15 @@
 import { Link } from 'react-router';
 import './Pages.css';
 
-// Routes that later tasks build render this calm stand-in.
-export function Placeholder({ title, back = '/' }: { title: string; back?: string }) {
+// Any address the app doesn't know.
+export function NotFound() {
   return (
     <main className="page">
-      <Link to={back} className="page-back">
-        ← Back
+      <h1>Page not found</h1>
+      <p className="page-quiet">This address doesn't match anything in Bills.</p>
+      <Link to="/" className="page-back">
+        Back to your bills
       </Link>
-      <h1>{title}</h1>
-      <p className="page-quiet">This part is coming soon.</p>
     </main>
   );
 }

@@ -1,6 +1,6 @@
 // The auth gate of the daily function, pure (no Deno globals) so tests can
 // import it. There is no JWT check on this function, so this is the only gate.
-export const MIN_SECRET_LENGTH = 32
+const MIN_SECRET_LENGTH = 32
 
 export type GateResult = 'ok' | 'unauthorized' | 'misconfigured'
 

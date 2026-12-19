@@ -1,7 +1,7 @@
 // Pure helpers for scripts/deploy.mjs. Error messages name the setting that is
 // wrong and never include its value (the repo is public and logs may be too).
 
-export const LOCAL_URLS = ['http://127.0.0.1:54321', 'http://localhost:54321'];
+const LOCAL_URLS = ['http://127.0.0.1:54321', 'http://localhost:54321'];
 export const SECRET_PATTERN = 'sb_secret_[A-Za-z0-9_-]{16,}|service_role|SMTP_|GMAIL';
 
 export class ConfigError extends Error {}
@@ -18,7 +18,7 @@ function parseUrl(value) {
 // Matches the raw text, so uppercase, a trailing dot, a hash or a path are refused.
 const PROD_URL = /^https:\/\/[a-z0-9]{20}\.supabase\.co\/?$/;
 
-export function validateProductionUrl(value) {
+function validateProductionUrl(value) {
   if (!value) throw new ConfigError('VITE_SUPABASE_URL is missing.');
   if (!PROD_URL.test(value)) {
     throw new ConfigError(
@@ -28,7 +28,7 @@ export function validateProductionUrl(value) {
   return value.replace(/\/$/, '');
 }
 
-export function validateLocalUrl(value) {
+function validateLocalUrl(value) {
   if (!value) throw new ConfigError('VITE_SUPABASE_URL is missing.');
   const url = parseUrl(value);
   const origin = url ? url.origin : '';
@@ -55,7 +55,7 @@ function jwtRole(value) {
   }
 }
 
-export function validatePublishableKey(value, { local = false } = {}) {
+function validatePublishableKey(value, { local = false } = {}) {
   if (!value) throw new ConfigError('VITE_SUPABASE_PUBLISHABLE_KEY is missing.');
   if (value.startsWith('sb_secret_') || value.includes('service_role')) {
     throw new ConfigError(

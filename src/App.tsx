@@ -10,7 +10,7 @@ import { useMyHousehold, useMyInvites, useProfile } from './lib/queries';
 import EditBill from './bills/EditBill';
 import NewBill from './bills/NewBill';
 import Home from './home/Home';
-import { Placeholder } from './Pages';
+import { NotFound } from './Pages';
 import ArchivedBills from './settings/ArchivedBills';
 import DeleteAccount from './settings/DeleteAccount';
 import HouseholdScreen from './settings/HouseholdScreen';
@@ -119,7 +119,7 @@ function Gate({ userId }: { userId: string }) {
       <Route path="/settings/household" element={<HouseholdScreen userId={userId} />} />
       <Route path="/settings/archived" element={<ArchivedBills userId={userId} />} />
       <Route path="/settings/delete-account" element={<DeleteAccount userId={userId} />} />
-      <Route path="*" element={<Placeholder title="Not found" />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }

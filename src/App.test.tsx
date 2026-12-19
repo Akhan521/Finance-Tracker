@@ -126,4 +126,12 @@ describe('App gate', () => {
     expect(window.location.pathname).toBe('/');
     expect(screen.getByText('No bills yet.')).toBeTruthy();
   });
+
+  test('an unknown address says the page was not found and links home', () => {
+    window.history.replaceState(null, '', '/no-such-page');
+    wrap();
+    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back to your bills' }).getAttribute('href')).toBe('/');
+    expect(document.body.textContent).not.toContain('coming soon');
+  });
 });

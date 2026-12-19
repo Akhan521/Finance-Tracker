@@ -25,7 +25,7 @@ const MESSAGES: Record<string, string> = {
   invite_failed: "We couldn't send that invite. Please try again.",
 };
 
-export const GENERIC_ERROR = 'Something went wrong. Please try again.';
+const GENERIC_ERROR = 'Something went wrong. Please try again.';
 
 export function errorMessage(e: unknown): string {
   let key: unknown;
