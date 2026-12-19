@@ -869,6 +869,23 @@ log"; decisions live in [`decisions/`](decisions/).
   restart the visual companion server with
   `--project-dir ~/Developer/finance-tracker`.
 
+- **Session 30 (2026-12-18):**
+  - **Check-in:** the father's and sister's first invites expired unused;
+    Claude re-sent both from Aamir's browser (pending until Dec 25). No
+    household bills yet; household reminders off for everyone.
+  - **Project cleanup** (Aamir asked; no behaviour change): a real 404 page,
+    three unused starter assets removed, seven internal-only exports made
+    private; the data hooks split from one 780-line `queries.ts` into seven
+    area files behind the same entry point; the snapshot cut from 1,477 to
+    about 160 lines, with its session log and past calls moved here unchanged
+    and the decisions table moved to `decisions/README.md`; dated Update notes
+    in the design, the plan, D9 and D20 where later decisions changed them; a
+    real README.
+  - **Documentation audit:** the 39 decision files stay as they are (short,
+    one per decision, never rewritten); the snapshot was the one overgrown
+    doc. `operations.md`, `verify-early.md` and `requirements.md` are the
+    right size; `plan.md` is kept as the record of the build.
+
 ## Claude's calls, by session
 
 All of Claude's calls through D21 were reviewed and **confirmed by Aamir on
