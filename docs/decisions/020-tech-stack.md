@@ -62,6 +62,10 @@ security first (D6).
   (around 500/day historically) that's far above household volume.
 - That the daily job keeps the project from pausing.
 
+**Update (2026-12-18, D35, D37).** Hosting is Cloudflare Workers static
+assets, not Pages (D35). The weekly backup runs from Aamir's Mac rather than
+a GitHub Action; the daily keep-alive stays in GitHub (D37).
+
 ## Sources
 
 - [Supabase pricing](https://supabase.com/pricing)

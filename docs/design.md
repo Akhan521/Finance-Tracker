@@ -101,6 +101,14 @@ from the public repo; this copy is invite-only (D22).
 - The service-role key and the Gmail credentials live only in Supabase secrets
   and GitHub Actions secrets (D9).
 
+> **Update (2026-12-18, D30, D35, D36, D37):** the "anon" key is now
+> Supabase's publishable key, and Edge Functions use a secret key (D30). The
+> app is hosted on Cloudflare Workers static assets, not Pages (D35). The
+> daily runs are scheduled in the database with pg_cron and pg_net (D29,
+> D36). The GitHub Action is the daily keep-alive and watchdog only; the
+> weekly backup runs from Aamir's Mac, with its credentials in the Mac's
+> Keychain (D37).
+
 ## 5. People, households, and roles
 
 **Who can sign in (D22).** This copy is invite-only. An email can sign in
@@ -445,6 +453,8 @@ without a policy. The rules:
   - a non-invited email can't join.
 - Secrets live only in Supabase and GitHub Actions secrets. The app ships
   only the public anon key. Nothing secret is committed to the public repo.
+  > **Update (2026-12-18, D30, D37):** the public key is the publishable key,
+  > and the backup's credentials live in the Keychain on Aamir's Mac.
 - **Admin account (D9).**
   - A strong unique password and two-step login on the Supabase account and
     the Gmail account.
@@ -466,6 +476,9 @@ without a policy. The rules:
   - Keep the last ~8 weeks, so deleted data ages out of backups within about
     two months.
   - Write down the restore steps and test a restore once.
+  > **Update (2026-12-18, D37):** the weekly backup runs from Aamir's Mac
+  > (`launchd`, PostgreSQL 17's `pg_dump`, `age`, Backblaze B2 with Object
+  > Lock); a restore from a real backup was tested on 2026-12-07.
 - **Email sender:**
   - A dedicated Gmail account (two-step verification plus an app password,
     to be verified at build time).

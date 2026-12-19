@@ -22,3 +22,7 @@ for a household app. Encryption is also noticeably more work to build.
 
 **Keep the door open.** Structure the data so encrypting personal bills can be
 added later without starting over.
+
+**Update (2026-12-18, D30).** The "anon key" here now means Supabase's
+publishable key, and the secret key lives only in the Edge Functions' own
+secrets, never in the app or the repo.
