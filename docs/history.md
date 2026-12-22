@@ -886,6 +886,13 @@ log"; decisions live in [`decisions/`](decisions/).
     doc. `operations.md`, `verify-early.md` and `requirements.md` are the
     right size; `plan.md` is kept as the record of the build.
 
+- **Session 31 (2026-12-21, a check-in):** the second unattended weekly
+  backup ran on schedule (Sunday Dec 20, 10 AM PT, every step ok); upkeep and
+  reminders ran ok every day; the daily health check was green and only 3 to
+  6 hours late. The household is unchanged: the father's and sister's
+  invites are pending until Dec 25, there are no household bills yet, and
+  household reminders are off. No code or snapshot changes.
+
 ## Claude's calls, by session
 
 All of Claude's calls through D21 were reviewed and **confirmed by Aamir on
