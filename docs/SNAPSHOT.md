@@ -81,22 +81,14 @@ status per decision, is [`decisions/README.md`](decisions/README.md).
 
 ## Open items
 
-- **The `health_check` permission tidy-up:** revoke `service_role`'s leftover
-  grant in the next migration that touches the function (harmless today;
-  needs an opus review and a live push).
-- **The Wrangler upgrade** (4.156 to the latest), in its own reviewed
-  session; it also clears the `ws` audit findings. The other audit findings
-  (the PWA plugin's `glob`/`minimatch`) wait for an upstream fix; none can be
-  reached here.
-- **Deploy script:** run the prompt-marker detection on raw output; never run
-  the local preview and a deploy at the same time.
-- **The same zero-rows `no_access` check for older writes.**
 - **Aamir's call:** a per-inviter invite cap (the 20-a-day cap is per
   household; likely not needed for five people).
 - **Optional:** move the pop-up sheets out of `HouseholdScreen.tsx` and
   `Settings.tsx` (the two largest screens) when they next change.
 - Claude's calls from sessions 6 to 29 are mostly unreviewed by Aamir; they
   are listed in [`history.md`](history.md).
+- **Standing rule:** never run the local preview (`npm run preview:prod`)
+  and a deploy at the same time.
 
 ## Ruled out (and why)
 

@@ -898,6 +898,27 @@ log"; decisions live in [`decisions/`](decisions/).
   pending (until Dec 25). Still no household bills, and household reminders
   are off. The daily jobs ran every day with no failures; the health check
   was green, about 5 hours late.
+  Later that day Aamir reviewed the four remaining maintenance items and
+  decided none is needed; they were taken off the snapshot. Each is tidiness,
+  not a risk; revisit only if its trigger happens:
+  - **The Wrangler upgrade** (4.156): the `ws` code `npm audit` flags runs
+    only in `wrangler dev`, which is never used, and the deploy script is
+    hardened around this version. Trigger: Cloudflare rejects a deploy from
+    this version. The PWA plugin's `glob`/`minimatch` findings only see our
+    own patterns at build time.
+  - **Revoking `service_role`'s grant on `health_check`:** that key can
+    already do everything, and the function still needs the health token
+    and returns only timestamps. Trigger: none; fold it into a migration only
+    if one touches the function anyway.
+  - **The deploy script's prompt check on raw output:** the prompts it
+    guards against come only with a first deploy or a missing Worker or
+    subdomain, all long settled, and every deploy runs a dry run first in
+    Aamir's own Terminal. Trigger: a new Worker or Cloudflare account.
+  - **The zero-rows `no_access` check on older writes** (edit bill, archive
+    and restore, card figures): the database still blocks the write; the
+    only effect is a "saved" that a refresh corrects, after a rare race such
+    as removal from the household mid-edit. Trigger: someone reports a change
+    that didn't stick.
 
 ## Claude's calls, by session
 
