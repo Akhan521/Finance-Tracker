@@ -893,6 +893,12 @@ log"; decisions live in [`decisions/`](decisions/).
   invites are pending until Dec 25, there are no household bills yet, and
   household reminders are off. No code or snapshot changes.
 
+- **Session 32 (2026-12-24, a check-in):** Aamir's father accepted his
+  re-sent invite and joined as a member; his sister's invite is still
+  pending (until Dec 25). Still no household bills, and household reminders
+  are off. The daily jobs ran every day with no failures; the health check
+  was green, about 5 hours late.
+
 ## Claude's calls, by session
 
 All of Claude's calls through D21 were reviewed and **confirmed by Aamir on

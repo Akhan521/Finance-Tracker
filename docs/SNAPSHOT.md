@@ -1,6 +1,6 @@
 # Project Snapshot
 
-**Last updated:** 2026-12-18 (session 30: two invites re-sent; project cleanup: a real 404 page, the data hooks split by area, and this snapshot trimmed to the current state)
+**Last updated:** 2026-12-24 (session 32 check-in: Aamir's father joined as a member; his sister's invite is pending until Dec 25; still no household bills)
 
 The short "where are we" page; paste it into a new session to pick up. The
 background lives in its own files:
@@ -51,10 +51,10 @@ email reminders. The problem is visibility, not money. Details in
 - **Proven on live:** code sign-in (also inside the installed iPhone app),
   invites end to end, the first reminder email (Dec 15), the pay sheet and
   archiving, an unattended backup (Dec 13), and a restore from a real backup.
-- **Household:** owners are Aamir and his mother; his brother is a member;
-  his father and sister were re-invited on Dec 18 (the first invites expired
-  unused; the new ones expire Dec 25, about 9:20 PM PT). No household bills
-  yet, and nobody has household reminders on.
+- **Household:** owners are Aamir and his mother; his brother and father are
+  members (his father joined after the Dec 18 re-invite); his sister's
+  re-sent invite is pending until Dec 25, about 9:20 PM PT. No household
+  bills yet, and nobody has household reminders on.
 - **Tests:** 757 unit and 337 db tests; CI runs both on every push.
 
 ## Decisions
@@ -126,8 +126,9 @@ status per decision, is [`decisions/README.md`](decisions/README.md).
 
 ## Next step
 
-1. **Household acceptance (Task 25 step 3):** Aamir's father and sister
-   still need to sign in (invites expire Dec 25); the parents turn on
+1. **Household acceptance (Task 25 step 3):** Aamir's sister still needs
+   to sign in (her invite expires Dec 25; resend from Household if she
+   misses it); the parents turn on
    Household bills reminders; the real household bills go in. For a week,
    reminder emails should arrive around 8 AM PT and stop once a bill is
    paid. Claude can check joins and the first household reminder run on
