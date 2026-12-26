@@ -920,6 +920,14 @@ log"; decisions live in [`decisions/`](decisions/).
     as removal from the household mid-edit. Trigger: someone reports a change
     that didn't stick.
 
+- **v1 marked live (2026-12-25, Aamir).** Aamir's sister joined, so all five
+  family members are in the household. Aamir decided not to wait for the
+  family to add its bills: that is use of the app, not part of building it.
+  The pause watch passed (37 green keep-alive runs since Nov 18; reminders
+  every day Dec 1 to 25; no failed job ever) and is recorded in
+  `verify-early.md`. Task 25 and the plan are complete; the project is in
+  maintenance mode.
+
 ## Claude's calls, by session
 
 All of Claude's calls through D21 were reviewed and **confirmed by Aamir on

@@ -1,6 +1,6 @@
 # Project Snapshot
 
-**Last updated:** 2026-12-24 (session 32 check-in: Aamir's father joined as a member; his sister's invite is pending until Dec 25; still no household bills)
+**Last updated:** 2026-12-25 (v1 marked live: all five family members have joined, Task 25 is complete, and the project is in maintenance mode)
 
 The short "where are we" page; paste it into a new session to pick up. The
 background lives in its own files:
@@ -19,9 +19,9 @@ background lives in its own files:
 ## Paste-in prompt for a new session
 
 > I'm working on a household bill tracker in this repo
-> (`~/Developer/finance-tracker`). It's built and live: v1, with Phase 5
-> (Task 25, release) under way. Read `docs/SNAPSHOT.md`, then continue from
-> "Next step". Record any new decision as `docs/decisions/NNN-short-slug.md`
+> (`~/Developer/finance-tracker`). v1 is built and live (marked 2026-12-25),
+> and the project is in maintenance mode. Read `docs/SNAPSHOT.md`, then
+> continue from "Next step". Record any new decision as `docs/decisions/NNN-short-slug.md`
 > and add it to `docs/decisions/README.md`, commit in small separate commits,
 > and at the end of the session update this snapshot and add a short entry to
 > `docs/history.md`.
@@ -37,10 +37,12 @@ email reminders. The problem is visibility, not money. Details in
 
 ## Where we are
 
-- **Stage:** v1 is built and live. Phases 0 to 4 are complete; Phase 5 (Task
-  25: production checklist, household acceptance, the 3-week pause watch,
-  then "Mark v1 live") is under way. The checklist, a fresh-clone test run,
-  V4 (the iPhone install) and the live invite test are done.
+- **Stage:** **v1 is live** (marked 2026-12-25, Aamir). Every phase in the
+  plan is complete, including Task 25: the production checklist, a
+  fresh-clone test run, V4 (the iPhone install), a live invite test and the
+  pause watch (`verify-early.md`). All five family members have joined and
+  will add their real bills over time; that is use of the app, not part of
+  building it.
 - **Live:** the app on Cloudflare Workers static assets (D35); Supabase for
   code sign-in with the invite-only hook, the database with row-level
   security, and three Edge Functions (`invite` v5, `delete-account` v4,
@@ -51,10 +53,10 @@ email reminders. The problem is visibility, not money. Details in
 - **Proven on live:** code sign-in (also inside the installed iPhone app),
   invites end to end, the first reminder email (Dec 15), the pay sheet and
   archiving, an unattended backup (Dec 13), and a restore from a real backup.
-- **Household:** owners are Aamir and his mother; his brother and father are
-  members (his father joined after the Dec 18 re-invite); his sister's
-  re-sent invite is pending until Dec 25, about 9:20 PM PT. No household
-  bills yet, and nobody has household reminders on.
+- **Household:** all five have joined. Owners are Aamir and his mother; his
+  brother, father and sister are members (his father and sister joined after
+  the Dec 18 re-invites). No household bills yet, and nobody has household
+  reminders on.
 - **Tests:** 757 unit and 337 db tests; CI runs both on every push.
 
 ## Decisions
@@ -118,15 +120,14 @@ status per decision, is [`decisions/README.md`](decisions/README.md).
 
 ## Next step
 
-1. **Household acceptance (Task 25 step 3):** Aamir's sister still needs
-   to sign in (her invite expires Dec 25; resend from Household if she
-   misses it); the parents turn on
-   Household bills reminders; the real household bills go in. For a week,
-   reminder emails should arrive around 8 AM PT and stop once a bill is
-   paid. Claude can check joins and the first household reminder run on
-   live (counts and roles only). Then the 3-week pause watch (D31) and "Mark
-   v1 live". Every app deploy: Aamir runs `npm run deploy -- --check` then
-   `npm run deploy` in his own Terminal.
+1. **Maintenance mode:** nothing is scheduled. Come back if GitHub emails a
+   failure, the family asks for a change, or Aamir wants something new. On
+   the household side, the parents turn on Household bills reminders and the
+   real household bills go in. When
+   the first household bill comes due, Claude can confirm its reminder run
+   on live (counts only). Every app deploy: Aamir runs
+   `npm run deploy -- --check` then `npm run deploy` in his own Terminal (the
+   next one also ships the new "Page not found" wording).
 2. **Backups need nothing,** unless the watchdog emails (10 days without
    one). The log is `~/Library/Logs/bills-weekly-backup.log`.
 3. **Watch the daily health Action.** A failure email from GitHub means

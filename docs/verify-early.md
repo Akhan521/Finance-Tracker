@@ -252,3 +252,18 @@ the same evening)
   it paid. Household bills follow the same path once the household reminders
   are turned on.
 
+## Pause watch: the free project never paused (D31, Task 25)
+
+**Date:** 2026-12-25 PT · **Result: pass**
+
+D31 dropped an early pause test in favour of watching the live project for
+its first 3 weeks. It was watched for more than five:
+- The daily health check (the keep-alive) made 37 scheduled runs from Nov 18
+  to Dec 25, all green.
+- The reminder job ran successfully every day from Dec 1 to Dec 25 (25 of 25
+  days), nightly upkeep every night since Dec 4, and 4 weekly backups
+  succeeded; no job run has ever failed. A paused project runs none of these.
+- No pause warning was reported.
+
+**What this changes:** nothing; the keep-alive (D27) works as designed.
+

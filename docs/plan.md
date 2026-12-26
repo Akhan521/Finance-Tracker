@@ -7,8 +7,9 @@ invite-only, installable web app with a month calendar, shared household bills,
 private personal bills, and email reminders, with access rules enforced by the
 database.
 
-> **Status (2026-12-18):** Phases 0 to 4 are built and live; Task 25 is
-> under way (see `docs/SNAPSHOT.md`). This plan is kept as written. Where the
+> **Status (2026-12-25):** complete. Every phase is built and live, and v1
+> was marked live on 2026-12-25 (see `docs/SNAPSHOT.md`). This plan is kept
+> as written. Where the
 > build differs, later decisions say so: hosting on Cloudflare Workers static
 > assets, not Pages (D35); weekly backups from Aamir's Mac, not a GitHub
 > Action (D37, also noted under Task 24); scheduling with pg_cron and pg_net
