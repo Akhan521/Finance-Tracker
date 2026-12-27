@@ -126,8 +126,7 @@ status per decision, is [`decisions/README.md`](decisions/README.md).
    real household bills go in. When
    the first household bill comes due, Claude can confirm its reminder run
    on live (counts only). Every app deploy: Aamir runs
-   `npm run deploy -- --check` then `npm run deploy` in his own Terminal (the
-   next one also ships the new "Page not found" wording).
+   `npm run deploy -- --check` then `npm run deploy` in his own Terminal.
 2. **Backups need nothing,** unless the watchdog emails (10 days without
    one). The log is `~/Library/Logs/bills-weekly-backup.log`.
 3. **Watch the daily health Action.** A failure email from GitHub means

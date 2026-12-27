@@ -928,6 +928,12 @@ log"; decisions live in [`decisions/`](decisions/).
   `verify-early.md`. Task 25 and the plan are complete; the project is in
   maintenance mode.
 
+- **App deploy (2026-12-26, Aamir).** Aamir deployed from his own Terminal,
+  shipping the "Page not found" wording from the Dec 18 cleanup. Only three
+  files changed (the page, the service worker and the app code). Wrangler now
+  shows an update notice (4.177); the Dec 24 call stands: upgrade only if
+  Cloudflare rejects a deploy.
+
 ## Claude's calls, by session
 
 All of Claude's calls through D21 were reviewed and **confirmed by Aamir on
