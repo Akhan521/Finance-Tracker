@@ -1,20 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useSignOut } from '../auth/useSignOut';
 import { errorMessage } from '../lib/errors';
-import {
-  useCreateHousehold,
-  useMyHousehold,
-  useProfile,
-  useUpdateProfile,
-  type ProfileChanges,
-} from '../lib/queries';
-import { zoneCity, zoneFriendly, zoneRegion } from '../lib/timeZones';
+import { useMyHousehold, useProfile, useUpdateProfile, type ProfileChanges } from '../lib/queries';
+import { zoneCity, zoneFriendly } from '../lib/timeZones';
+import CreateHouseholdSheet from './CreateHouseholdSheet';
 import LeaveHousehold from './LeaveHousehold';
+import NameSheet from './NameSheet';
+import TimeZoneSheet from './TimeZoneSheet';
 import { useCsvExport } from './useCsvExport';
 import GroupedList from '../ui/GroupedList';
 import Picker from '../ui/Picker';
-import Sheet from '../ui/Sheet';
 import Switch from '../ui/Switch';
 import '../bills/bills.css';
 import '../bills/pay.css';
@@ -46,37 +42,6 @@ function deviceZone(profileZone: string | undefined): string {
   return profileZone || 'UTC';
 }
 
-// Every zone the browser knows, else a short list of the zones we do know about.
-function zoneIds(profileZone: string, device: string): string[] {
-  let all: string[] = [];
-  try {
-    const fn = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf;
-    if (typeof fn === 'function') all = fn.call(Intl, 'timeZone');
-  } catch {
-    // use the fallback below
-  }
-  return Array.from(new Set([...all, 'UTC', profileZone, device]));
-}
-
-// Options grouped by region (alphabetical, "Other" last), labelled by friendly name; values stay ids.
-function zoneGroups(ids: string[]): { region: string; zones: { id: string; label: string }[] }[] {
-  const by = new Map<string, { id: string; label: string }[]>();
-  for (const id of ids) {
-    const r = zoneRegion(id);
-    by.set(r, [...(by.get(r) ?? []), { id, label: zoneFriendly(id) }]);
-  }
-  return [...by.entries()]
-    .sort(([a], [b]) => (a === 'Other' ? 1 : b === 'Other' ? -1 : a.localeCompare(b)))
-    .map(([region, zones]) => ({ region, zones: zones.sort((x, y) => x.label.localeCompare(y.label)) }));
-}
-
-function nameProblem(name: string): string {
-  const t = name.trim();
-  if (!t) return 'Please enter your name.';
-  if (t.length > 40) return 'Please keep your name to 40 characters or fewer.';
-  return '';
-}
-
 export default function Settings({ userId }: { userId: string }) {
   const profile = useProfile(userId);
   const household = useMyHousehold(userId);
@@ -92,13 +57,8 @@ export default function Settings({ userId }: { userId: string }) {
     if (deleted) navigate('.', { replace: true, state: null });
   }, [deleted, navigate]);
   const hhId = household.data?.households?.id ?? null;
-  const create = useCreateHousehold(userId);
   const [createOpen, setCreateOpen] = useState(false);
-  const [hhName, setHhName] = useState('');
-  const [createError, setCreateError] = useState('');
-  const [createBusy, setCreateBusy] = useState(false);
   const { exporting, error: exportError, run: doExport } = useCsvExport(userId);
-  const createGuard = useRef(false);
   const returnFocus = useRef(false);
   const createRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -114,14 +74,7 @@ export default function Settings({ userId }: { userId: string }) {
   const [accountError, setAccountError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
   const [nameOpen, setNameOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [nameError, setNameError] = useState('');
-  const [nameBusy, setNameBusy] = useState(false);
   const [tzOpen, setTzOpen] = useState(false);
-  const [tzChoice, setTzChoice] = useState('UTC');
-  const [tzError, setTzError] = useState('');
-  const [tzBusy, setTzBusy] = useState(false);
-  const tzGuard = useRef(false);
   const p = profile.data;
   const zone = deviceZone(p?.time_zone);
 
@@ -150,55 +103,6 @@ export default function Settings({ userId }: { userId: string }) {
     } catch {
       setAccountError("Couldn't sign out. Please try again.");
       setSigningOut(false);
-    }
-  }
-
-  async function doCreate(e: FormEvent) {
-    e.preventDefault();
-    const trimmedName = hhName.trim();
-    if (createGuard.current || !trimmedName || trimmedName.length > 40) return;
-    createGuard.current = true;
-    setCreateBusy(true);
-    setCreateError('');
-    try {
-      await create.mutateAsync({ name: trimmedName, timeZone: zone });
-      setCreateOpen(false);
-    } catch (err) {
-      setCreateError(errorMessage(err));
-    } finally {
-      createGuard.current = false;
-      setCreateBusy(false);
-    }
-  }
-
-  async function saveName(e: FormEvent) {
-    e.preventDefault();
-    if (nameBusy || nameProblem(name) || name.trim() === (p?.display_name ?? '')) return;
-    setNameBusy(true);
-    setNameError('');
-    try {
-      await update.mutateAsync({ display_name: name.trim() });
-      setNameOpen(false);
-    } catch (err) {
-      setNameError(errorMessage(err));
-    } finally {
-      setNameBusy(false);
-    }
-  }
-
-  async function saveZone(next: string) {
-    if (tzGuard.current || !next || next === p?.time_zone) return;
-    tzGuard.current = true;
-    setTzBusy(true);
-    setTzError('');
-    try {
-      await update.mutateAsync({ time_zone: next });
-      setTzOpen(false);
-    } catch (err) {
-      setTzError(errorMessage(err));
-    } finally {
-      tzGuard.current = false;
-      setTzBusy(false);
     }
   }
 
@@ -233,8 +137,6 @@ export default function Settings({ userId }: { userId: string }) {
   const lead = String(shown('lead_days', p.lead_days));
   const keepValue = shown('retention_months', p.retention_months);
   const keep = keepValue === null || keepValue === undefined ? 'never' : String(keepValue);
-  const trimmed = name.trim();
-  const problem = nameProblem(name);
   const profileZone = p.time_zone || 'UTC';
   const device = deviceZone(undefined);
   const deviceDiffers = device !== profileZone;
@@ -340,11 +242,7 @@ export default function Settings({ userId }: { userId: string }) {
             ref={createRef}
             type="button"
             className="row row-button"
-            onClick={() => {
-              setHhName('');
-              setCreateError('');
-              setCreateOpen(true);
-            }}
+            onClick={() => setCreateOpen(true)}
           >
             Create household
           </button>
@@ -355,11 +253,7 @@ export default function Settings({ userId }: { userId: string }) {
         <button
           type="button"
           className="row row-button"
-          onClick={() => {
-            setName(p.display_name ?? '');
-            setNameError('');
-            setNameOpen(true);
-          }}
+          onClick={() => setNameOpen(true)}
         >
           <span>Name</span>
           <span className="row-value">{p.display_name ?? ""}</span>
@@ -367,11 +261,7 @@ export default function Settings({ userId }: { userId: string }) {
         <button
           type="button"
           className="row row-button"
-          onClick={() => {
-            setTzChoice(profileZone);
-            setTzError('');
-            setTzOpen(true);
-          }}
+          onClick={() => setTzOpen(true)}
         >
           <span className="tz-label">
             <span className="tz-name">Time zone</span>
@@ -405,104 +295,11 @@ export default function Settings({ userId }: { userId: string }) {
         </p>
       )}
 
-      <Sheet open={createOpen} onClose={() => !createBusy && setCreateOpen(false)} title="Create household">
-        <form onSubmit={(e) => void doCreate(e)}>
-          <label className="field">
-            <input
-              className="field-input"
-              type="text"
-              aria-label="New household"
-              placeholder="e.g. Home"
-              autoComplete="off"
-              value={hhName}
-              onChange={(e) => setHhName(e.target.value)}
-            />
-          </label>
-          {hhName.trim().length > 40 && (
-            <p className="page-quiet">Please keep the name to 40 characters or fewer.</p>
-          )}
-          <p className="settings-note">Time zone: {zoneFriendly(zone)}</p>
-          <p className="settings-note">Bills in this household follow this time zone.</p>
-          {createError && (
-            <p role="alert" className="save-error">
-              {createError}
-            </p>
-          )}
-          <button
-            type="submit"
-            className="sheet-done"
-            disabled={createBusy || !hhName.trim() || hhName.trim().length > 40}
-          >
-            Create
-          </button>
-        </form>
-      </Sheet>
-
-      <Sheet open={tzOpen} onClose={() => !tzBusy && setTzOpen(false)} title="Time zone">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void saveZone(tzChoice);
-          }}
-        >
-          {deviceDiffers && (
-            <button type="button" className="sheet-done" disabled={tzBusy} onClick={() => void saveZone(device)}>
-              Use this device's time zone: {zoneFriendly(device)}
-            </button>
-          )}
-          <label className="field">
-            <span className="field-label">Choose a time zone</span>
-            <select
-              className="field-input"
-              value={tzChoice}
-              disabled={tzBusy}
-              onChange={(e) => setTzChoice(e.target.value)}
-            >
-              {zoneGroups(zoneIds(profileZone, device)).map((g) => (
-                <optgroup key={g.region} label={g.region}>
-                  {g.zones.map((z) => (
-                    <option key={z.id} value={z.id}>
-                      {z.label}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </label>
-          {tzError && (
-            <p role="alert" className="save-error">
-              {tzError}
-            </p>
-          )}
-          <button type="submit" className="sheet-done" disabled={tzBusy || tzChoice === profileZone}>
-            Save
-          </button>
-        </form>
-      </Sheet>
-
-      <Sheet open={nameOpen} onClose={() => setNameOpen(false)} title="Your name">
-        <form onSubmit={(e) => void saveName(e)}>
-          <label className="field">
-            <input
-              className="field-input"
-              type="text"
-              aria-label="Your name"
-              autoComplete="given-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-          {name !== '' && problem && <p className="page-quiet">{problem}</p>}
-          {nameError && (
-            <p role="alert" className="save-error">
-              {nameError}
-            </p>
-          )}
-          <button type="submit" className="sheet-done" disabled={nameBusy || !!problem || trimmed === (p.display_name ?? '')}>
-            Save
-          </button>
-        </form>
-      </Sheet>
+      {createOpen && <CreateHouseholdSheet userId={userId} zone={zone} onClose={() => setCreateOpen(false)} />}
+      {tzOpen && (
+        <TimeZoneSheet userId={userId} savedZone={p.time_zone} device={device} onClose={() => setTzOpen(false)} />
+      )}
+      {nameOpen && <NameSheet userId={userId} savedName={p.display_name ?? ''} onClose={() => setNameOpen(false)} />}
     </main>
   );
 }
