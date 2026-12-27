@@ -938,6 +938,12 @@ log"; decisions live in [`decisions/`](decisions/).
   sheets) and `Settings.tsx` (508 lines, three sheets) would change nothing
   for users, and both screens have their own tests. Trigger: either screen
   next changes; split it then.
+  Later that day Aamir chose to do the split anyway. The Household screen's
+  two sheets (invite, member) and the Settings screen's three (create
+  household, time zone, name) are now their own components in
+  `src/settings/`, each mounted only while open; the screens went from 554
+  to 391 and 508 to 305 lines. No visible change; all 757 unit tests passed
+  unchanged.
 
 ## Claude's calls, by session
 
