@@ -933,6 +933,11 @@ log"; decisions live in [`decisions/`](decisions/).
   files changed (the page, the service worker and the app code). Wrangler now
   shows an update notice (4.177); the Dec 24 call stands: upgrade only if
   Cloudflare rejects a deploy.
+  Aamir also took the optional sheet split off the snapshot's open items:
+  moving the pop-up sheets out of `HouseholdScreen.tsx` (554 lines, two
+  sheets) and `Settings.tsx` (508 lines, three sheets) would change nothing
+  for users, and both screens have their own tests. Trigger: either screen
+  next changes; split it then.
 
 ## Claude's calls, by session
 

@@ -85,8 +85,6 @@ status per decision, is [`decisions/README.md`](decisions/README.md).
 
 - **Aamir's call:** a per-inviter invite cap (the 20-a-day cap is per
   household; likely not needed for five people).
-- **Optional:** move the pop-up sheets out of `HouseholdScreen.tsx` and
-  `Settings.tsx` (the two largest screens) when they next change.
 - Claude's calls from sessions 6 to 29 are mostly unreviewed by Aamir; they
   are listed in [`history.md`](history.md).
 - **Standing rule:** never run the local preview (`npm run preview:prod`)
